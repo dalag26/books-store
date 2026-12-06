@@ -16,7 +16,10 @@ def get_data(table, order=None):
     params = {"select": "*"}
     if order: params["order"] = order
     r = requests.get(f"{SUPABASE_URL}/rest/v1/{table}", params=params, headers=HEADERS)
-    return pd.DataFrame(r.json()) if r.ok else pd.DataFrame()
+    if not r.ok:
+        st.error(f"خطأ من قاعدة البيانات ({table}): {r.status_code} - {r.text}")
+        return pd.DataFrame()
+    return pd.DataFrame(r.json())
 
 def get_barcode(code):
     rv = io.BytesIO()
