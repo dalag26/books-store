@@ -3,10 +3,8 @@ import pandas as pd
 import requests
 import io
 
-# إعدادات الصفحة
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 
-# إعدادات الاتصال المباشر بقاعدة البيانات
 SUPABASE_URL = "https://supabase.co"
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
 
@@ -17,11 +15,12 @@ HEADERS = {
     "Prefer": "return=representation"
 }
 
-# دوال جلب البيانات
 def load_books():
-    r = requests.get(f"{SUPABASE_URL}/rest/v1/books?select=*", headers=HEADERS)
+    api_endpoint = f"{SUPABASE_URL}/rest/v1/books"
+    r = requests.get(api_endpoint, params={"select": "*"}, headers=HEADERS)
     if r.status_code != 200:
-        st.error(f"خطأ في الاتصال بجدول الكتب: {r.text}")
+        st.error(f"رمز الخطأ: {r.status_code} | الرابط: {r.url}")
+        st.code(r.text[:500])
         return pd.DataFrame()
     df = pd.DataFrame(r.json())
     if not df.empty:
@@ -31,7 +30,8 @@ def load_books():
     return df
 
 def load_transactions():
-    r = requests.get(f"{SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc", headers=HEADERS)
+    api_endpoint = f"{SUPABASE_URL}/rest/v1/transactions"
+    r = requests.get(api_endpoint, params={"select": "*", "order": "created_at.desc"}, headers=HEADERS)
     if r.status_code != 200:
         return pd.DataFrame()
     return pd.DataFrame(r.json())
@@ -41,7 +41,6 @@ st.title("📚 نظام إدارة مستودع الكتب")
 df_books = load_books()
 df_trans = load_transactions()
 
-# ملخص الإحصائيات في الأعلى
 col1, col2, col3, col4 = st.columns(4)
 total_cartons = int(df_books["عدد الكراتين"].sum()) if not df_books.empty else 0
 total_copies = int(df_books["إجمالي النسخ"].sum()) if not df_books.empty else 0
@@ -55,10 +54,8 @@ col4.metric("قيمة الكتب المنصرفة مجاناً", f"{total_spent_
 
 st.divider()
 
-# تبويبات النظام
 tab1, tab2, tab3, tab4 = st.tabs(["📦 الجرد الحالي", "📤 تسجيل صرف / إهداء", "📥 توريد / إضافة للمستودع", "📋 سجل المنصرفات"])
 
-# 1. شاشة الجرد
 with tab1:
     st.subheader("قائمة الكتب المتوفرة في المستودع")
     search = st.text_input("🔍 ابحث باسم الكتاب أو اللغة أو الموضوع أو الكود:")
@@ -80,7 +77,6 @@ with tab1:
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )
 
-# 2. شاشة الصرف
 with tab2:
     st.subheader("تسجيل صرف كتب (توزيع مجاني)")
     if not df_books.empty:
@@ -103,13 +99,12 @@ with tab2:
                     qty_out = int(cartons_to_dispense) * int(book_row["الكمية داخل الكرتون"])
                     val_out = round(qty_out * float(book_row["سعر الكتاب"]), 2)
                     
-                    # تحديث المخزون
                     requests.patch(
-                        f"{SUPABASE_URL}/rest/v1/books?الكود=eq.{int(book_row['الكود'])}",
+                        f"{SUPABASE_URL}/rest/v1/books",
+                        params={"الكود": f"eq.{int(book_row['الكود'])}"},
                         json={"عدد الكراتين": new_cartons},
                         headers=HEADERS
                     )
-                    # تسجيل الحركة
                     requests.post(
                         f"{SUPABASE_URL}/rest/v1/transactions",
                         json={
@@ -127,7 +122,6 @@ with tab2:
                     st.success(f"تم صرف {cartons_to_dispense} كرتون ({qty_out} نسخة) بقيمة {val_out} ريال بنجاح!")
                     st.rerun()
 
-# 3. شاشة التوريد
 with tab3:
     st.subheader("إضافة كراتين لكتاب موجود")
     if not df_books.empty:
@@ -140,14 +134,14 @@ with tab3:
             if add_submit:
                 updated_cartons = int(add_row["عدد الكراتين"]) + int(cartons_added)
                 requests.patch(
-                    f"{SUPABASE_URL}/rest/v1/books?الكود=eq.{int(add_row['الكود'])}",
+                    f"{SUPABASE_URL}/rest/v1/books",
+                    params={"الكود": f"eq.{int(add_row['الكود'])}"},
                     json={"عدد الكراتين": updated_cartons},
                     headers=HEADERS
                 )
                 st.success(f"تمت إضافة {cartons_added} كرتون بنجاح! الرصيد الجديد: {updated_cartons} كرتون.")
                 st.rerun()
 
-# 4. سجل المنصرفات
 with tab4:
     st.subheader("سجل الكتب المنصرفة مجاناً")
     if not df_trans.empty:
