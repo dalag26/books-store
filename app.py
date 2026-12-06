@@ -166,29 +166,91 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
         st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
-    if st.session_state.active_tab == "📤 طلب أمر صرف":
-        st.subheader("📤 إنشاء أمر صرف جديد (يُعتمد من الأدمن)")
+       if st.session_state.active_tab == "📤 طلب أمر صرف":
+        st.subheader("📤 إنشاء أمر صرف موحد (يدعم أكثر من كتاب)")
+        if "order_cart" not in st.session_state:
+            st.session_state.order_cart = []
+
         if not df_books.empty:
-            s_disp = st.selectbox("اختر الكتاب للصرف:", df_books["label"].tolist(), key="d_sel")
-            b_row = df_books[df_books["label"] == s_disp].iloc[0]
-            st.info(f"المتوفر بالمستودع: **{b_row['عدد الكراتين']} كرتون** | السعة: **{b_row['الكمية داخل الكرتون']}** | السعر: **{b_row['سعر الكتاب']}**")
-            with st.form("f_disp"):
-                c_out = st.number_input("عدد الكراتين المطلوب صرفها:", min_value=1, max_value=max(1, int(b_row["عدد الكراتين"])), step=1)
-                rec = st.text_input("الجهة المستلمة:")
-                if st.form_submit_button("📩 إرسال أمر الصرف للموافقة"):
-                    if b_row["عدد الكراتين"] >= c_out:
-                        q_o = int(c_out) * int(b_row["الكمية داخل الكرتون"])
-                        v_o = round(q_o * float(b_row["سعر الكتاب"]), 2)
-                        res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json={
-                            "book_code": int(b_row["الكود"]), "book_name": b_row["اسم الكتاب"], "language": b_row["اللغة"],
-                            "cartons_out": int(c_out), "qty_out": q_o, "total_value": v_o, "recipient": rec,
-                            "status": "pending", "requested_by": user["username"]
-                        }, headers=HEADERS)
-                        if res_p.ok:
-                            st.success("تم إرسال أمر الصرف بنجاح! وهو الآن بانتظار موافقة الأدمن لخصم الكمية.")
-                            st.rerun()
+            col_b, col_q, col_btn = st.columns([4, 2, 2])
+            with col_b:
+                s_disp = st.selectbox("اختر الكتاب:", df_books["label"].tolist(), key="d_sel")
+                b_row = df_books[df_books["label"] == s_disp].iloc[0]
+            with col_q:
+                max_c = max(1, int(b_row["عدد الكراتين"]))
+                c_out = st.number_input(f"الكراتين (المتوفر {b_row['عدد الكراتين']}):", min_value=1, max_value=max_c, step=1)
+            with col_btn:
+                st.write("")
+                st.write("")
+                if st.button("➕ إضافة للأمر", use_container_width=True):
+                    if int(b_row["عدد الكراتين"]) < int(c_out):
+                        st.error("الكمية أكبر من المتوفر!")
                     else:
-                        st.error("الكمية المطلوبة أكبر من المتوفر بالمستودع!")
+                        # تحديث الكمية إذا كان الكتاب مضافاً مسبقاً في السلة
+                        exists = False
+                        for item in st.session_state.order_cart:
+                            if item["book_code"] == int(b_row["الكود"]):
+                                item["cartons_out"] = int(c_out)
+                                item["qty_out"] = int(c_out) * int(b_row["الكمية داخل الكرتون"])
+                                item["total_value"] = round(item["qty_out"] * float(b_row["سعر الكتاب"]), 2)
+                                exists = True
+                                break
+                        if not exists:
+                            q_o = int(c_out) * int(b_row["الكمية داخل الكرتون"])
+                            v_o = round(q_o * float(b_row["سعر الكتاب"]), 2)
+                            st.session_state.order_cart.append({
+                                "book_code": int(b_row["الكود"]),
+                                "book_name": b_row["اسم الكتاب"],
+                                "language": b_row["اللغة"],
+                                "cartons_out": int(c_out),
+                                "qty_out": q_o,
+                                "total_value": v_o
+                            })
+                        st.rerun()
+
+            # عرض الكتب المضافة في الأمر الحالي
+            if st.session_state.order_cart:
+                st.markdown("#### 📋 الكتب المضافة في هذا الأمر:")
+                cart_df = pd.DataFrame(st.session_state.order_cart)
+                cart_disp = cart_df.rename(columns={
+                    "book_code": "الكود", "book_name": "اسم الكتاب", "language": "اللغة",
+                    "cartons_out": "عدد الكراتين", "qty_out": "إجمالي النسخ", "total_value": "القيمة (ريال)"
+                })
+                st.dataframe(cart_disp, use_container_width=True, hide_index=True)
+
+                if st.button("🗑️ إفراغ القائمة"):
+                    st.session_state.order_cart = []
+                    st.rerun()
+
+                with st.form("submit_multi_order"):
+                    rec = st.text_input("الجهة المستلمة / اسم المستفيد:")
+                    if st.form_submit_button("📩 إرسال أمر الصرف الموحد للموافقة", type="primary"):
+                        if not rec.strip():
+                            st.error("يرجى كتابة اسم الجهة المستلمة!")
+                        else:
+                            import time
+                            oid = f"ORD-{int(time.time()) % 1000000}"
+                            payloads = []
+                            for item in st.session_state.order_cart:
+                                payloads.append({
+                                    "order_id": oid,
+                                    "book_code": item["book_code"],
+                                    "book_name": item["book_name"],
+                                    "language": item["language"],
+                                    "cartons_out": item["cartons_out"],
+                                    "qty_out": item["qty_out"],
+                                    "total_value": item["total_value"],
+                                    "recipient": rec.strip(),
+                                    "status": "pending",
+                                    "requested_by": user["username"]
+                                })
+                            res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json=payloads, headers=HEADERS)
+                            if res_p.ok:
+                                st.session_state.order_cart = []
+                                st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن!")
+                                st.rerun()
+                            else:
+                                st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
 
     if st.session_state.active_tab == "📥 توريد كميات":
         if not df_books.empty:
@@ -245,49 +307,139 @@ if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة 
                 st.rerun()
 
 if role == "admin" and st.session_state.active_tab == "✅ اعتماد / تراجع الصرف":
-    st.subheader("⏳ أوامر صرف بانتظار الموافقة")
-    pending_df = df_trans[df_trans["status"] == "pending"] if not df_trans.empty else pd.DataFrame()
+    st.subheader("⏳ أوامر صرف بانتظار التسليم والاعتماد")
+    pending_df = df_trans[df_trans["status"] == "pending"].copy() if not df_trans.empty else pd.DataFrame()
+    
     if not pending_df.empty:
-        for _, p_row in pending_df.iterrows():
+        # توحيد رقم الأمر للطلبات القديمة أو الجديدة
+        pending_df["grp_id"] = pending_df["order_id"].fillna("REQ-" + pending_df["id"].astype(str))
+        
+        for oid, group in pending_df.groupby("grp_id", sort=False):
+            first = group.iloc[0]
+            date_str = str(first.get("created_at", ""))[:10]
+            tot_cartons = int(group["cartons_out"].sum())
+            tot_copies = int(group["qty_out"].sum())
+            
             with st.container(border=True):
-                st.write(f"**رقم الطلب:** #{p_row['id']} | **الكتاب:** {p_row['book_name']} (كود: {p_row['book_code']}) | **الكمية:** {p_row['cartons_out']} كرتون ({p_row['qty_out']} نسخة) | **المستلم:** {p_row['recipient']} | **بواسطة:** {p_row.get('requested_by', '')}")
+                st.write(f"**رقم الأمر:** `{oid}` | **الجهة المستلمة:** {first['recipient']} | **عدد الأصناف:** {len(group)} | **إجمالي الكراتين:** {tot_cartons} | **بواسطة:** {first.get('requested_by', '')}")
+                
+                # بناء صفوف الجدول لبطاقة الطباعة
+                rows_html = ""
+                for idx_r, (_, r_item) in enumerate(group.iterrows(), 1):
+                    rows_html += f"""
+                    <tr>
+                        <td style="padding: 7px;">{idx_r}</td>
+                        <td style="padding: 7px;">{r_item['book_code']}</td>
+                        <td style="padding: 7px; text-align: right;">{r_item['book_name']}</td>
+                        <td style="padding: 7px;">{r_item.get('language', '')}</td>
+                        <td style="padding: 7px;"><b>{r_item['cartons_out']}</b></td>
+                        <td style="padding: 7px;"><b>{r_item['qty_out']}</b></td>
+                    </tr>
+                    """
+
+                with st.expander(f"🖨️ معاينة وطباعة بطاقة أمر الصرف الموحدة ({oid})"):
+                    receipt_html = f"""
+                    <div dir="rtl" style="font-family: Tahoma, Arial, sans-serif; border: 2px solid #333; padding: 20px; border-radius: 8px; background: #fff; color: #000;">
+                        <div style="text-align: center; border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 15px;">
+                            <h2 style="margin: 0;">📚 أمر صرف مستودعي</h2>
+                            <p style="margin: 5px 0 0 0; font-size: 14px;">رقم الأمر: <b>{oid}</b> &nbsp;|&nbsp; التاريخ: <b>{date_str}</b></p>
+                        </div>
+                        <table style="width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 14px;">
+                            <tr>
+                                <td style="padding: 6px;"><b>الجهة المستلمة:</b> {first['recipient']}</td>
+                                <td style="padding: 6px;"><b>مقدم الطلب:</b> {first.get('requested_by', '')}</td>
+                            </tr>
+                        </table>
+                        <table style="width: 100%; border-collapse: collapse; text-align: center; font-size: 13px;" border="1">
+                            <thead style="background-color: #f0f2f6;">
+                                <tr>
+                                    <th style="padding: 8px;">م</th>
+                                    <th style="padding: 8px;">كود الكتاب</th>
+                                    <th style="padding: 8px;">اسم الكتاب</th>
+                                    <th style="padding: 8px;">اللغة</th>
+                                    <th style="padding: 8px;">عدد الكراتين</th>
+                                    <th style="padding: 8px;">إجمالي النسخ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows_html}
+                                <tr style="background-color: #f8f9fa; font-weight: bold;">
+                                    <td colspan="4" style="padding: 8px;">الإجمالي الكلي للأمر</td>
+                                    <td style="padding: 8px;">{tot_cartons} كرتون</td>
+                                    <td style="padding: 8px;">{tot_copies} نسخة</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <div style="display: flex; justify-content: space-between; margin-top: 35px; text-align: center; font-size: 13px;">
+                            <div><b>توقيع أمين المستودع</b><br><br>.........................</div>
+                            <div><b>توقيع المستلم</b><br><br>.........................</div>
+                            <div><b>اعتماد الإدارة</b><br><br>.........................</div>
+                        </div>
+                        <div class="no-print" style="text-align: center; margin-top: 20px;">
+                            <button onclick="window.print()" style="background: #1f77b4; color: white; border: none; padding: 10px 25px; font-size: 15px; border-radius: 6px; cursor: pointer;">🖨️ طباعة البطاقة الآن</button>
+                        </div>
+                    </div>
+                    <style>@media print {{ .no-print {{ display: none !important; }} }}</style>
+                    """
+                    # ضبط ارتفاع الإطار تلقائياً حسب عدد الكتب في الأمر
+                    calc_height = 350 + (len(group) * 35)
+                    components.html(receipt_html, height=calc_height, scrolling=True)
+
                 b_ok, b_rej = st.columns(2)
                 with b_ok:
-                    if st.button(f"✅ موافقة وخصم من المستودع (#{p_row['id']})", key=f"app_{p_row['id']}"):
-                        cur_bk = df_books[df_books["الكود"] == p_row["book_code"]]
-                        if not cur_bk.empty and int(cur_bk.iloc[0]["عدد الكراتين"]) >= int(p_row["cartons_out"]):
-                            new_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) - int(p_row["cartons_out"])
-                            requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(p_row['book_code'])}"}, json={"عدد الكراتين": new_qty}, headers=HEADERS)
-                            requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, json={"status": "approved"}, headers=HEADERS)
-                            st.success("تم اعتماد الصرف وخصم الكمية بنجاح!")
+                    if st.button(f"✅ موافقة واعتماد الأمر بالكامل بعد التسليم ({oid})", key=f"app_{oid}"):
+                        # التحقق أولاً من توفر الرصيد لجميع الكتب في الأمر
+                        all_available = True
+                        for _, item_chk in group.iterrows():
+                            cur_bk = df_books[df_books["الكود"] == item_chk["book_code"]]
+                            if cur_bk.empty or int(cur_bk.iloc[0]["عدد الكراتين"]) < int(item_chk["cartons_out"]):
+                                all_available = False
+                                st.error(f"الرصيد غير كافٍ للكتاب: {item_chk['book_name']}")
+                                break
+                        
+                        if all_available:
+                            for _, item_exec in group.iterrows():
+                                cur_bk = df_books[df_books["الكود"] == item_exec["book_code"]]
+                                new_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) - int(item_exec["cartons_out"])
+                                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(item_exec['book_code'])}"}, json={"عدد الكراتين": new_qty}, headers=HEADERS)
+                                requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(item_exec['id'])}"}, json={"status": "approved"}, headers=HEADERS)
+                            st.success(f"تم اعتماد الأمر ({oid}) وخصم جميع الكتب من المستودع بنجاح!")
                             st.rerun()
-                        else:
-                            st.error("الرصيد المتوفر بالمستودع لم يعد يكفي لإتمام هذا الطلب!")
+
                 with b_rej:
-                    if st.button(f"❌ رفض وإلغاء الطلب (#{p_row['id']})", key=f"rej_{p_row['id']}"):
-                        requests.delete(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, headers=HEADERS)
-                        st.warning("تم رفض وحذف الطلب.")
+                    if st.button(f"❌ رفض وإلغاء الأمر بالكامل ({oid})", key=f"rej_{oid}"):
+                        for _, item_del in group.iterrows():
+                            requests.delete(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(item_del['id'])}"}, headers=HEADERS)
+                        st.warning(f"تم رفض وحذف الأمر ({oid}).")
                         st.rerun()
     else:
         st.info("لا توجد أوامر صرف معلقة حالياً.")
 
     st.divider()
-    st.subheader("↩️ التراجع عن صرف معتمد (إعادة الكمية للمستودع)")
-    app_df = df_trans[df_trans["status"] == "approved"] if not df_trans.empty else pd.DataFrame()
+    st.subheader("↩️ التراجع عن أمر صرف معتمد (إعادة جميع الكميات للمستودع)")
+    app_df = df_trans[df_trans["status"] == "approved"].copy() if not df_trans.empty else pd.DataFrame()
     if not app_df.empty:
-        app_df["rev_label"] = "#" + app_df["id"].astype(str) + " | " + app_df["book_name"] + " | " + app_df["cartons_out"].astype(str) + " كرتون | المستلم: " + app_df["recipient"].fillna("")
-        sel_rev = st.selectbox("اختر العملية المعتمدة للتراجع عنها:", app_df["rev_label"].tolist())
-        rev_row = app_df[app_df["rev_label"] == sel_rev].iloc[0]
-        if st.button("↩️ تأكيد التراجع وإرجاع الكراتين للمستودع"):
-            cur_bk = df_books[df_books["الكود"] == rev_row["book_code"]]
-            if not cur_bk.empty:
-                restored_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) + int(rev_row["cartons_out"])
-                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(rev_row['book_code'])}"}, json={"عدد الكراتين": restored_qty}, headers=HEADERS)
-            requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(rev_row['id'])}"}, json={"status": "reversed"}, headers=HEADERS)
-            st.success(f"تم التراجع عن العملية #{rev_row['id']} وإرجاع {rev_row['cartons_out']} كرتون إلى رصيد المستودع بنجاح!")
+        app_df["grp_id"] = app_df["order_id"].fillna("REQ-" + app_df["id"].astype(str))
+        order_options = []
+        for oid, grp in app_df.groupby("grp_id", sort=False):
+            f_row = grp.iloc[0]
+            order_options.append(f"{oid} | المستلم: {f_row['recipient']} | الأصناف: {len(grp)} | إجمالي الكراتين: {int(grp['cartons_out'].sum())}")
+        
+        sel_rev = st.selectbox("اختر الأمر المعتمد للتراجع عنه بالكامل:", order_options)
+        target_oid = sel_rev.split(" | ")[0]
+        target_group = app_df[app_df["grp_id"] == target_oid]
+        
+        if st.button("↩️ تأكيد التراجع وإرجاع جميع كتب الأمر للمستودع"):
+            for _, rev_item in target_group.iterrows():
+                cur_bk = df_books[df_books["الكود"] == rev_item["book_code"]]
+                if not cur_bk.empty:
+                    restored_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) + int(rev_item["cartons_out"])
+                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(rev_item['book_code'])}"}, json={"عدد الكراتين": restored_qty}, headers=HEADERS)
+                requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(rev_item['id'])}"}, json={"status": "reversed"}, headers=HEADERS)
+            st.success(f"تم التراجع عن الأمر ({target_oid}) وإعادة جميع الكميات إلى رصيد المستودع بنجاح!")
             st.rerun()
     else:
-        st.write("لا توجد عمليات صرف معتمدة للتراجع عنها.")
+        st.write("لا توجد أوامر صرف معتمدة للتراجع عنها.")
 
 if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذف الكتب":
     if not df_books.empty:
