@@ -8,20 +8,25 @@ from barcode.writer import ImageWriter
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 st.markdown("""
 <style>
-div[data-baseweb="tab-list"] {
-    justify-content: space-around !important;
-    width: 100% !important;
-    gap: 6px !important;
-}
-button[data-baseweb="tab"] {
-    flex-grow: 1 !important;
+div[role="tablist"] {
+    display: flex !important;
     justify-content: center !important;
-    border-radius: 8px 8px 0 0 !important;
-    padding: 8px 12px !important;
-    transition: background-color 0.25s ease, color 0.25s ease !important;
+    width: 100% !important;
+    gap: 8px !important;
 }
-button[data-baseweb="tab"]:hover {
-    background-color: #f0f2f6 !important;
+button[role="tab"] {
+    flex: 1 1 auto !important;
+    justify-content: center !important;
+    text-align: center !important;
+    border-radius: 8px 8px 0 0 !important;
+    padding: 10px 14px !important;
+    background-color: #f8f9fa !important;
+    border: 1px solid #e6e9ef !important;
+    transition: all 0.2s ease !important;
+}
+button[role="tab"]:hover {
+    background-color: #dcdcdc !important;
+    color: #000000 !important;
 }
 </style>
 """, unsafe_allow_html=True)
