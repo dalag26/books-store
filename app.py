@@ -45,20 +45,27 @@ user = st.session_state.user
 role = user["role"]
 roles_ar = {"admin": "أدمن", "user": "مستخدم", "viewer": "مشاهد"}
 
-with st.sidebar:
-    st.success(f"مرحباً: **{user['username']}** ({roles_ar.get(role, role)})")
-    with st.expander("🔑 تغيير كلمة المرور"):
+# --- شريط علوي مدمج بخط صغير بدلاً من القائمة الجانبية ---
+top_info, top_pw, top_out = st.columns([5, 2, 1.5])
+with top_info:
+    st.markdown(f"<div style='font-size:13px; padding-top:6px; color:#555;'>👤 <b>{user['username']}</b> ({roles_ar.get(role, role)})</div>", unsafe_allow_html=True)
+with top_pw:
+    with st.popover("🔑 كلمة المرور", use_container_width=True):
         with st.form("chg_pw"):
             np1 = st.text_input("كلمة المرور الجديدة:", type="password")
             np2 = st.text_input("تأكيد كلمة المرور:", type="password")
             if st.form_submit_button("حفظ"):
                 if np1.strip() and np1 == np2:
                     if requests.patch(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{user['username']}"}, json={"password": np1.strip()}, headers=HEADERS).ok:
-                        st.success("تم التغيير بنجاح!")
-                else: st.error("كلمتا المرور غير متطابقتين!")
-    if st.button("🚪 تسجيل الخروج", use_container_width=True):
+                        st.success("تم التغيير!")
+                else:
+                    st.error("غير متطابقتين!")
+with top_out:
+    if st.button("🚪 خروج", use_container_width=True):
         st.session_state.user = None
         st.rerun()
+
+st.markdown("### 📚 نظام إدارة مستودع الكتب")
 
 st.title("📚 نظام إدارة مستودع الكتب")
 df_books = get_data("books")
