@@ -176,3 +176,64 @@ if role in ("user", "admin"):
                     pay = {"الكود": nxt_c, "اسم الكتاب": bn.strip(), "نوع الصنف": nt_t.strip() if st_t == "+ جديد" else st_t, "الموضوع": nt_tp.strip() if st_tp == "+ جديد" else st_tp, "اللغة": nt_l.strip() if st_l == "+ جديد" else st_l, "عدد الكراتين": int(bc_cnt), "الكمية داخل الكرتون": int(bq_in), "سعر الكتاب": float(bp_val)}
                     if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=pay, headers=HEADERS).ok:
                         st.success(f"تم الحفظ بالكود {nxt_c}!")
+                        st.rerun()
+                else: st.error("أدخل اسم الكتاب!")
+
+        st.divider()
+        up_xl = st.file_uploader("📤 استيراد جماعي من إكسل (.xlsx):", type=["xlsx"])
+        if up_xl:
+            df_x = pd.read_excel(up_xl)
+            st.dataframe(df_x.head(), use_container_width=True)
+            if st.button("🚀 تنفيذ الاستيراد الجماعي"):
+                sc = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
+                recs = [{"الكود": sc + i, "اسم الكتاب": str(r.get("اسم الكتاب", "")), "نوع الصنف": str(r.get("نوع الصنف", "")), "الموضوع": str(r.get("الموضوع", "")), "اللغة": str(r.get("اللغة", "")), "عدد الكراتين": int(r.get("عدد الكراتين", 0)), "الكمية داخل الكرتون": int(r.get("الكمية داخل الكرتون", 1)), "سعر الكتاب": float(r.get("سعر الكتاب", 0.0))} for i, r in df_x.iterrows()]
+                if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=recs, headers=HEADERS).ok:
+                    st.success(f"تم استيراد {len(recs)} كتاب بنجاح!")
+                    st.rerun()
+
+if role == "admin":
+    with tabs[5]:
+        if not df_books.empty:
+            s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
+            er = df_books[df_books["label"] == s_ed].iloc[0]
+            with st.form("f_ed_bk"):
+                en = st.text_input("اسم الكتاب:", value=str(er["اسم الكتاب"]))
+                et = st.text_input("نوع الصنف:", value=str(er["نوع الصنف"]))
+                etp = st.text_input("الموضوع:", value=str(er["الموضوع"]))
+                el = st.text_input("اللغة:", value=str(er["اللغة"]))
+                ec = st.number_input("عدد الكراتين:", value=int(er["عدد الكراتين"]), step=1)
+                eq = st.number_input("الكمية داخل الكرتون:", value=int(er["الكمية داخل الكرتون"]), step=1)
+                ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
+                b1, b2 = st.columns(2)
+                with b1:
+                    if st.form_submit_button("💾 حفظ التعديلات"):
+                        requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
+                        st.success("تم التعديل!")
+                        st.rerun()
+                with b2:
+                    if st.form_submit_button("🗑️ حذف الكتاب نهائياً"):
+                        requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
+                        st.warning("تم الحذف!")
+                        st.rerun()
+
+    with tabs[6]:
+        with st.form("f_add_usr"):
+            nu = st.text_input("اسم المستخدم الجديد:")
+            np = st.text_input("كلمة المرور:")
+            nr = st.selectbox("الصلاحية:", [("user", "مستخدم"), ("viewer", "مشاهد"), ("admin", "أدمن")], format_func=lambda x: x[1])
+            if st.form_submit_button("➕ إنشاء الحساب"):
+                if nu.strip() and np.strip():
+                    if requests.post(f"{SUPABASE_URL}/rest/v1/users", json={"username": nu.strip(), "password": np.strip(), "role": nr[0]}, headers=HEADERS).ok:
+                        st.success("تم الإنشاء! انسخ الرسالة وأرسلها للمستخدم:")
+                        st.code(f"رابط الدخول: {APP_URL}\nاسم المستخدم: {nu.strip()}\nكلمة المرور: {np.strip()}\nالصلاحية: {nr[1]}", language="text")
+                    else: st.error("اسم المستخدم موجود مسبقاً!")
+        df_au = get_data("users")
+        if not df_au.empty:
+            st.dataframe(df_au[["id", "username", "role"]], use_container_width=True, hide_index=True)
+            others = [x for x in df_au["username"].tolist() if x != "admin"]
+            if others:
+                du = st.selectbox("حذف مستخدم:", others)
+                if st.button("🗑️ حذف المستخدم"):
+                    requests.delete(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{du}"}, headers=HEADERS)
+                    st.rerun()
+
