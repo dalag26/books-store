@@ -6,19 +6,14 @@ import io
 # إعدادات الصفحة
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 
-# الاتصال بقاعدة البيانات
-url = st.secrets["SUPABASE_URL"].strip()
+# الاتصال بقاعدة البيانات مباشرة
+url = "https://supabase.co"
 key = st.secrets["SUPABASE_KEY"].strip()
 supabase = create_client(url, key)
 
 # دالة جلب البيانات
 def load_books():
-    try:
-        res = supabase.table("books").select("*").execute()
-    except Exception as e:
-        st.error(f"السبب الحقيقي للخطأ: {e}")
-        st.stop()
-
+    res = supabase.table("books").select("*").execute()
     df = pd.DataFrame(res.data)
     if not df.empty:
         df = df.sort_values(by="الكود").reset_index(drop=True)
