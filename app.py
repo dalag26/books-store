@@ -65,9 +65,8 @@ with top_out:
         st.session_state.user = None
         st.rerun()
 
-st.markdown("### 📚 نظام إدارة مستودع الكتب")
+st.markdown("<h4 style='text-align: center; margin-top: 0px; margin-bottom: 15px;'>📚 نظام إدارة مستودع الكتب</h4>", unsafe_allow_html=True)
 
-st.title("📚 نظام إدارة مستودع الكتب")
 df_books = get_data("books")
 df_trans = get_data("transactions", "created_at.desc")
 
