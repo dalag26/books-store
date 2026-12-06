@@ -325,16 +325,21 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
                 st.write(f"**رقم الأمر:** `{oid}` | **الجهة المستلمة:** {first['recipient']} | **عدد الأصناف:** {len(group)} | **إجمالي الكراتين:** {tot_cartons} | **بواسطة:** {first.get('requested_by', '')}")
                 
                 # بناء صفوف الجدول لبطاقة الطباعة
+                    # بناء صفوف الجدول لبطاقة الطباعة مع إظهار سعة الكرتون
                 rows_html = ""
                 for idx_r, (_, r_item) in enumerate(group.iterrows(), 1):
+                    c_cnt = int(r_item['cartons_out'])
+                    q_tot = int(r_item['qty_out'])
+                    per_carton = int(q_tot // c_cnt) if c_cnt > 0 else 0
                     rows_html += f"""
                     <tr>
                         <td style="padding: 7px;">{idx_r}</td>
                         <td style="padding: 7px;">{r_item['book_code']}</td>
                         <td style="padding: 7px; text-align: right;">{r_item['book_name']}</td>
                         <td style="padding: 7px;">{r_item.get('language', '')}</td>
-                        <td style="padding: 7px;"><b>{r_item['cartons_out']}</b></td>
-                        <td style="padding: 7px;"><b>{r_item['qty_out']}</b></td>
+                        <td style="padding: 7px;"><b>{c_cnt}</b></td>
+                        <td style="padding: 7px;">{per_carton}</td>
+                        <td style="padding: 7px;"><b>{q_tot}</b></td>
                     </tr>
                     """
 
@@ -359,6 +364,7 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
                                     <th style="padding: 8px;">اسم الكتاب</th>
                                     <th style="padding: 8px;">اللغة</th>
                                     <th style="padding: 8px;">عدد الكراتين</th>
+                                    <th style="padding: 8px;">النسخ بالكرتون</th>
                                     <th style="padding: 8px;">إجمالي النسخ</th>
                                 </tr>
                             </thead>
@@ -367,6 +373,7 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
                                 <tr style="background-color: #f8f9fa; font-weight: bold;">
                                     <td colspan="4" style="padding: 8px;">الإجمالي الكلي للأمر</td>
                                     <td style="padding: 8px;">{tot_cartons} كرتون</td>
+                                    <td style="padding: 8px;">-</td>
                                     <td style="padding: 8px;">{tot_copies} نسخة</td>
                                 </tr>
                             </tbody>
@@ -382,6 +389,7 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
                     </div>
                     <style>@media print {{ .no-print {{ display: none !important; }} }}</style>
                     """
+
                     # ضبط ارتفاع الإطار تلقائياً حسب عدد الكتب في الأمر
                     calc_height = 350 + (len(group) * 35)
                     components.html(receipt_html, height=calc_height, scrolling=True)
