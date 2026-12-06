@@ -33,8 +33,7 @@ if not st.session_state.user:
         if st.form_submit_button("دخول"):
             df_u = get_data("users")
             if not df_u.empty:
-            m = df_u[(df_u["username"].astype(str) == u.strip()) & (df_u["password"].astype(str) == p.strip())]
-
+                m = df_u[(df_u["username"].astype(str) == u.strip()) & (df_u["password"].astype(str) == p.strip())]
                 if not m.empty:
                     st.session_state.user = m.iloc[0].to_dict()
                     st.rerun()
