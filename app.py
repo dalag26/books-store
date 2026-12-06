@@ -8,24 +8,17 @@ from barcode.writer import ImageWriter
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 st.markdown("""
 <style>
-div[role="tablist"] {
-    display: flex !important;
-    justify-content: center !important;
-    width: 100% !important;
-    gap: 8px !important;
-}
-button[role="tab"] {
-    flex: 1 1 auto !important;
-    justify-content: center !important;
-    text-align: center !important;
-    border-radius: 8px 8px 0 0 !important;
-    padding: 10px 14px !important;
-    background-color: #f8f9fa !important;
-    border: 1px solid #e6e9ef !important;
+div[data-testid="stHorizontalBlock"] button {
+    font-size: 16px !important;
+    font-weight: bold !important;
+    padding: 12px 6px !important;
+    border-radius: 8px !important;
+    border: 1px solid #d0d5dd !important;
     transition: all 0.2s ease !important;
 }
-button[role="tab"]:hover {
-    background-color: #dcdcdc !important;
+div[data-testid="stHorizontalBlock"] button:hover {
+    background-color: #d6d9df !important;
+    border-color: #8c929d !important;
     color: #000000 !important;
 }
 </style>
@@ -69,7 +62,7 @@ user = st.session_state.user
 role = user["role"]
 roles_ar = {"admin": "أدمن", "user": "مستخدم", "viewer": "مشاهد"}
 
-# --- شريط علوي مدمج بخط صغير بدلاً من القائمة الجانبية ---
+# --- شريط علوي مدمج بخط صغير ---
 top_info, top_pw, top_out = st.columns([5, 2, 1.5])
 with top_info:
     st.markdown(f"<div style='font-size:13px; padding-top:6px; color:#555;'>👤 <b>{user['username']}</b> ({roles_ar.get(role, role)})</div>", unsafe_allow_html=True)
@@ -119,16 +112,27 @@ c3.metric("قيمة المخزون (ريال)", f"{float(v_books['القيمة �
 c4.metric("قيمة المنصرف المعتمد", f"{float(approved_trans['total_value'].sum()):,.2f}" if not approved_trans.empty else "0.00")
 
 if role == "admin" and pending_count > 0:
-    st.warning(f"🔔 يوجد لديك **{pending_count}** أمر صرف بانتظار موافقتك في تبويب (اعتماد / تراجع الصرف).")
+    st.warning(f"🔔 يوجد لديك **{pending_count}** أمر صرف بانتظار موافقتك في قسم (اعتماد / تراجع الصرف).")
 
 st.divider()
 
 t_names = ["📦 الجرد والباركود", "📋 سجل المنصرفات"]
 if role in ("user", "admin"): t_names += ["📤 طلب أمر صرف", "📥 توريد كميات", "➕ إضافة كتاب / استيراد"]
 if role == "admin": t_names += ["✅ اعتماد / تراجع الصرف", "✏️ تعديل / حذف الكتب", "👥 إدارة المستخدمين"]
-tabs = st.tabs(t_names)
 
-with tabs[0]:
+if "active_tab" not in st.session_state or st.session_state.active_tab not in t_names:
+    st.session_state.active_tab = t_names[0]
+
+nav_cols = st.columns(len(t_names), gap="small")
+for i, name in enumerate(t_names):
+    btn_type = "primary" if st.session_state.active_tab == name else "secondary"
+    if nav_cols[i].button(name, key=f"nav_{i}", use_container_width=True, type=btn_type):
+        st.session_state.active_tab = name
+        st.rerun()
+
+st.divider()
+
+if st.session_state.active_tab == "📦 الجرد والباركود":
     st.caption("💡 للبحث الفوري دون ضغط Enter: مرر الفأرة فوق الجدول واضغط أيقونة العدسة 🔍 في أعلى يمين الجدول.")
     search = st.text_input("🔍 أو اكتب هنا واضغط Enter للبحث في كامل الجدول:", key="s_live")
     f_df = v_books.drop(columns=["label"], errors="ignore").copy()
@@ -149,7 +153,7 @@ with tabs[0]:
                 st.image(img_bc, width=220)
                 st.download_button("⬇️ تحميل الباركود", img_bc, f"barcode_{code_bc}.png", "image/png")
 
-with tabs[1]:
+if st.session_state.active_tab == "📋 سجل المنصرفات":
     if not v_trans.empty:
         disp_trans = v_trans.copy()
         status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
@@ -162,7 +166,7 @@ with tabs[1]:
         st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
-    with tabs[2]:
+    if st.session_state.active_tab == "📤 طلب أمر صرف":
         st.subheader("📤 إنشاء أمر صرف جديد (يُعتمد من الأدمن)")
         if not df_books.empty:
             s_disp = st.selectbox("اختر الكتاب للصرف:", df_books["label"].tolist(), key="d_sel")
@@ -186,18 +190,9 @@ if role in ("user", "admin"):
                     else:
                         st.error("الكمية المطلوبة أكبر من المتوفر بالمستودع!")
 
-    with tabs[3]:
+    if st.session_state.active_tab == "📥 توريد كميات":
         if not df_books.empty:
-            s_add = st.selectbox("اختر الكتاب للتوريد:", df_books["label"].tolist(), key="a_sel")
-            a_row = df_books[df_books["label"] == s_add].iloc[0]
-            st.info(f"الرصيد الحالي: **{a_row['عدد الكراتين']} كرتون**")
-            with st.form("f_add_stk"):
-                c_in = st.number_input("عدد الكراتين الموردة (المضافة):", min_value=1, value=1, step=1)
-                if st.form_submit_button("➕ إضافة للمخزون"):
-                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": int(a_row["عدد الكراتين"]) + int(c_in)}, headers=HEADERS)
-                    st.success("تمت إضافة الكراتين بنجاح!")
-                    st.rerun()
-    with tabs[4]:
+    if st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
         nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
         st.info(f"الكود التلقائي للكتاب الجديد: **{nxt_c}**")
         types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
@@ -240,7 +235,7 @@ if role in ("user", "admin"):
                     st.rerun()
 
 if role == "admin":
-    with tabs[5]:
+    if st.session_state.active_tab == "✅ اعتماد / تراجع الصرف":
         st.subheader("⏳ أوامر صرف بانتظار الموافقة")
         pending_df = df_trans[df_trans["status"] == "pending"] if not df_trans.empty else pd.DataFrame()
         if not pending_df.empty:
@@ -285,7 +280,7 @@ if role == "admin":
         else:
             st.write("لا توجد عمليات صرف معتمدة للتراجع عنها.")
 
-    with tabs[6]:
+    if st.session_state.active_tab == "✏️ تعديل / حذف الكتب":
         if not df_books.empty:
             s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
             er = df_books[df_books["label"] == s_ed].iloc[0]
@@ -309,7 +304,7 @@ if role == "admin":
                         st.warning("تم الحذف!")
                         st.rerun()
 
-    with tabs[7]:
+    if st.session_state.active_tab == "👥 إدارة المستخدمين":
         with st.form("f_add_usr"):
             nu = st.text_input("اسم المستخدم الجديد:")
             np = st.text_input("كلمة المرور:")
