@@ -192,7 +192,7 @@ if role in ("user", "admin"):
 
     if st.session_state.active_tab == "📥 توريد كميات":
         if not df_books.empty:
-    if st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
+      if st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
         nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
         st.info(f"الكود التلقائي للكتاب الجديد: **{nxt_c}**")
         types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
