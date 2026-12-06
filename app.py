@@ -252,17 +252,17 @@ if role in ("user", "admin"):
                             else:
                                 st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
 
-    if st.session_state.active_tab == "📥 توريد كميات":
-        if not df_books.empty:
-            s_add = st.selectbox("اختر الكتاب للتوريد:", df_books["label"].tolist(), key="a_sel")
-            a_row = df_books[df_books["label"] == s_add].iloc[0]
-            st.info(f"الرصيد الحالي: **{a_row['عدد الكراتين']} كرتون**")
-            with st.form("f_add_stk"):
-                c_in = st.number_input("عدد الكراتين الموردة (المضافة):", min_value=1, value=1, step=1)
-                if st.form_submit_button("➕ إضافة للمخزون"):
-                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": int(a_row["عدد الكراتين"]) + int(c_in)}, headers=HEADERS)
-                    st.success("تمت إضافة الكراتين بنجاح!")
-                    st.rerun()
+if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد كميات":
+    if not df_books.empty:
+        s_add = st.selectbox("اختر الكتاب للتوريد:", df_books["label"].tolist(), key="a_sel")
+        a_row = df_books[df_books["label"] == s_add].iloc[0]
+        st.info(f"الرصيد الحالي: **{a_row['عدد الكراتين']} كرتون**")
+        with st.form("f_add_stk"):
+            c_in = st.number_input("عدد الكراتين الموردة (المضافة):", min_value=1, value=1, step=1)
+            if st.form_submit_button("➕ إضافة للمخزون"):
+                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": int(a_row["عدد الكراتين"]) + int(c_in)}, headers=HEADERS)
+                st.success("تمت إضافة الكراتين بنجاح!")
+                st.rerun()
 
 if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
     nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
