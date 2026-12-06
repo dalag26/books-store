@@ -13,7 +13,12 @@ supabase = create_client(url, key)
 
 # دالة جلب البيانات
 def load_books():
-    res = supabase.table("books").select("*").execute()
+    try:
+        res = supabase.table("books").select("*").execute()
+    except Exception as e:
+        st.error(f"السبب الحقيقي للخطأ: {e}")
+        st.stop()
+
     df = pd.DataFrame(res.data)
     if not df.empty:
         df = df.sort_values(by="الكود").reset_index(drop=True)
