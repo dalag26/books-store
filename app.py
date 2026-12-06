@@ -1,20 +1,29 @@
 import streamlit as st
 import pandas as pd
-from supabase import create_client
+import requests
 import io
 
 # إعدادات الصفحة
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 
-# الاتصال بقاعدة البيانات مباشرة
-url = "https://supabase.co"
-key = st.secrets["SUPABASE_KEY"].strip()
-supabase = create_client(url, key)
+# إعدادات الاتصال المباشر بقاعدة البيانات
+SUPABASE_URL = "https://supabase.co"
+SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
 
-# دالة جلب البيانات
+HEADERS = {
+    "apikey": SUPABASE_KEY,
+    "Authorization": f"Bearer {SUPABASE_KEY}",
+    "Content-Type": "application/json",
+    "Prefer": "return=representation"
+}
+
+# دوال جلب البيانات
 def load_books():
-    res = supabase.table("books").select("*").execute()
-    df = pd.DataFrame(res.data)
+    r = requests.get(f"{SUPABASE_URL}/rest/v1/books?select=*", headers=HEADERS)
+    if r.status_code != 200:
+        st.error(f"خطأ في الاتصال بجدول الكتب: {r.text}")
+        return pd.DataFrame()
+    df = pd.DataFrame(r.json())
     if not df.empty:
         df = df.sort_values(by="الكود").reset_index(drop=True)
         df["إجمالي النسخ"] = df["عدد الكراتين"] * df["الكمية داخل الكرتون"]
@@ -22,8 +31,10 @@ def load_books():
     return df
 
 def load_transactions():
-    res = supabase.table("transactions").select("*").order("created_at", desc=True).execute()
-    return pd.DataFrame(res.data)
+    r = requests.get(f"{SUPABASE_URL}/rest/v1/transactions?select=*&order=created_at.desc", headers=HEADERS)
+    if r.status_code != 200:
+        return pd.DataFrame()
+    return pd.DataFrame(r.json())
 
 st.title("📚 نظام إدارة مستودع الكتب")
 
@@ -58,7 +69,6 @@ with tab1:
     
     st.dataframe(filtered_df, use_container_width=True, hide_index=True)
     
-    # زر التصدير إلى إكسل
     if not filtered_df.empty:
         buffer = io.BytesIO()
         with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
@@ -94,17 +104,25 @@ with tab2:
                     val_out = round(qty_out * float(book_row["سعر الكتاب"]), 2)
                     
                     # تحديث المخزون
-                    supabase.table("books").update({"عدد الكراتين": new_cartons}).eq("الكود", int(book_row["الكود"])).execute()
+                    requests.patch(
+                        f"{SUPABASE_URL}/rest/v1/books?الكود=eq.{int(book_row['الكود'])}",
+                        json={"عدد الكراتين": new_cartons},
+                        headers=HEADERS
+                    )
                     # تسجيل الحركة
-                    supabase.table("transactions").insert({
-                        "book_code": int(book_row["الكود"]),
-                        "book_name": book_row["اسم الكتاب"],
-                        "language": book_row["اللغة"],
-                        "cartons_out": int(cartons_to_dispense),
-                        "qty_out": qty_out,
-                        "total_value": val_out,
-                        "recipient": recipient
-                    }).execute()
+                    requests.post(
+                        f"{SUPABASE_URL}/rest/v1/transactions",
+                        json={
+                            "book_code": int(book_row["الكود"]),
+                            "book_name": book_row["اسم الكتاب"],
+                            "language": book_row["اللغة"],
+                            "cartons_out": int(cartons_to_dispense),
+                            "qty_out": qty_out,
+                            "total_value": val_out,
+                            "recipient": recipient
+                        },
+                        headers=HEADERS
+                    )
                     
                     st.success(f"تم صرف {cartons_to_dispense} كرتون ({qty_out} نسخة) بقيمة {val_out} ريال بنجاح!")
                     st.rerun()
@@ -121,7 +139,11 @@ with tab3:
             add_submit = st.form_submit_button("➕ إضافة للمخزون")
             if add_submit:
                 updated_cartons = int(add_row["عدد الكراتين"]) + int(cartons_added)
-                supabase.table("books").update({"عدد الكراتين": updated_cartons}).eq("الكود", int(add_row["الكود"])).execute()
+                requests.patch(
+                    f"{SUPABASE_URL}/rest/v1/books?الكود=eq.{int(add_row['الكود'])}",
+                    json={"عدد الكراتين": updated_cartons},
+                    headers=HEADERS
+                )
                 st.success(f"تمت إضافة {cartons_added} كرتون بنجاح! الرصيد الجديد: {updated_cartons} كرتون.")
                 st.rerun()
 
