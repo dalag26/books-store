@@ -5,7 +5,9 @@ import io
 
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 
-SUPABASE_URL = "https://supabase.co"
+PROJECT_ID = "duwtjjmvznujvmerbpnw"
+SUPABASE_URL = f"https://{PROJECT_ID}.supabase.co"
+
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
 
 HEADERS = {
