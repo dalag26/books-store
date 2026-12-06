@@ -192,135 +192,144 @@ if role in ("user", "admin"):
 
     if st.session_state.active_tab == "📥 توريد كميات":
         if not df_books.empty:
-      if st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
-        nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
-        st.info(f"الكود التلقائي للكتاب الجديد: **{nxt_c}**")
-        types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
-        topics = sorted(df_books["الموضوع"].dropna().unique().tolist()) if not df_books.empty else []
-        lgs = sorted(df_books["اللغة"].dropna().unique().tolist()) if not df_books.empty else []
-        with st.form("f_new_bk"):
-            bn = st.text_input("اسم الكتاب:")
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                st_t = st.selectbox("نوع الصنف:", ["+ جديد"] + types)
-                nt_t = st.text_input("صنف جديد:")
-            with col2:
-                st_tp = st.selectbox("الموضوع:", ["+ جديد"] + topics)
-                nt_tp = st.text_input("موضوع جديد:")
-            with col3:
-                st_l = st.selectbox("اللغة:", ["+ جديد"] + lgs)
-                nt_l = st.text_input("لغة جديدة:")
-            col4, col5, col6 = st.columns(3)
-            with col4: bc_cnt = st.number_input("عدد الكراتين:", min_value=0, value=0, step=1)
-            with col5: bq_in = st.number_input("الكمية داخل الكرتون:", min_value=1, value=1, step=1)
-            with col6: bp_val = st.number_input("سعر الكتاب:", min_value=0.0, value=0.0, step=0.10, format="%.2f")
-            if st.form_submit_button("💾 حفظ الكتاب وتوليد الباركود"):
-                if bn.strip():
-                    pay = {"الكود": nxt_c, "اسم الكتاب": bn.strip(), "نوع الصنف": nt_t.strip() if st_t == "+ جديد" else st_t, "الموضوع": nt_tp.strip() if st_tp == "+ جديد" else st_tp, "اللغة": nt_l.strip() if st_l == "+ جديد" else st_l, "عدد الكراتين": int(bc_cnt), "الكمية داخل الكرتون": int(bq_in), "سعر الكتاب": float(bp_val)}
-                    if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=pay, headers=HEADERS).ok:
-                        st.success(f"تم الحفظ بالكود {nxt_c}!")
-                        st.rerun()
-                else: st.error("أدخل اسم الكتاب!")
-
-        st.divider()
-        up_xl = st.file_uploader("📤 استيراد جماعي من إكسل (.xlsx):", type=["xlsx"])
-        if up_xl:
-            df_x = pd.read_excel(up_xl)
-            st.dataframe(df_x.head(), use_container_width=True)
-            if st.button("🚀 تنفيذ الاستيراد الجماعي"):
-                sc = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
-                recs = [{"الكود": sc + i, "اسم الكتاب": str(r.get("اسم الكتاب", "")), "نوع الصنف": str(r.get("نوع الصنف", "")), "الموضوع": str(r.get("الموضوع", "")), "اللغة": str(r.get("اللغة", "")), "عدد الكراتين": int(r.get("عدد الكراتين", 0)), "الكمية داخل الكرتون": int(r.get("الكمية داخل الكرتون", 1)), "سعر الكتاب": float(r.get("سعر الكتاب", 0.0))} for i, r in df_x.iterrows()]
-                if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=recs, headers=HEADERS).ok:
-                    st.success(f"تم استيراد {len(recs)} كتاب بنجاح!")
+            s_add = st.selectbox("اختر الكتاب للتوريد:", df_books["label"].tolist(), key="a_sel")
+            a_row = df_books[df_books["label"] == s_add].iloc[0]
+            st.info(f"الرصيد الحالي: **{a_row['عدد الكراتين']} كرتون**")
+            with st.form("f_add_stk"):
+                c_in = st.number_input("عدد الكراتين الموردة (المضافة):", min_value=1, value=1, step=1)
+                if st.form_submit_button("➕ إضافة للمخزون"):
+                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": int(a_row["عدد الكراتين"]) + int(c_in)}, headers=HEADERS)
+                    st.success("تمت إضافة الكراتين بنجاح!")
                     st.rerun()
 
-if role == "admin":
-    if st.session_state.active_tab == "✅ اعتماد / تراجع الصرف":
-        st.subheader("⏳ أوامر صرف بانتظار الموافقة")
-        pending_df = df_trans[df_trans["status"] == "pending"] if not df_trans.empty else pd.DataFrame()
-        if not pending_df.empty:
-            for _, p_row in pending_df.iterrows():
-                with st.container(border=True):
-                    st.write(f"**رقم الطلب:** #{p_row['id']} | **الكتاب:** {p_row['book_name']} (كود: {p_row['book_code']}) | **الكمية:** {p_row['cartons_out']} كرتون ({p_row['qty_out']} نسخة) | **المستلم:** {p_row['recipient']} | **بواسطة:** {p_row.get('requested_by', '')}")
-                    b_ok, b_rej = st.columns(2)
-                    with b_ok:
-                        if st.button(f"✅ موافقة وخصم من المستودع (#{p_row['id']})", key=f"app_{p_row['id']}"):
-                            cur_bk = df_books[df_books["الكود"] == p_row["book_code"]]
-                            if not cur_bk.empty and int(cur_bk.iloc[0]["عدد الكراتين"]) >= int(p_row["cartons_out"]):
-                                new_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) - int(p_row["cartons_out"])
-                                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(p_row['book_code'])}"}, json={"عدد الكراتين": new_qty}, headers=HEADERS)
-                                requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, json={"status": "approved"}, headers=HEADERS)
-                                st.success("تم اعتماد الصرف وخصم الكمية بنجاح!")
-                                st.rerun()
-                            else:
-                                st.error("الرصيد المتوفر بالمستودع لم يعد يكفي لإتمام هذا الطلب!")
-                    with b_rej:
-                        if st.button(f"❌ رفض وإلغاء الطلب (#{p_row['id']})", key=f"rej_{p_row['id']}"):
-                            requests.delete(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, headers=HEADERS)
-                            st.warning("تم رفض وحذف الطلب.")
-                            st.rerun()
-        else:
-            st.info("لا توجد أوامر صرف معلقة حالياً.")
+     if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
+    nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
+    st.info(f"الكود التلقائي للكتاب الجديد: **{nxt_c}**")
+    types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
+    topics = sorted(df_books["الموضوع"].dropna().unique().tolist()) if not df_books.empty else []
+    lgs = sorted(df_books["اللغة"].dropna().unique().tolist()) if not df_books.empty else []
+    with st.form("f_new_bk"):
+        bn = st.text_input("اسم الكتاب:")
+        col1, col2, col3 = st.columns(3)
+        with col1:
+            st_t = st.selectbox("نوع الصنف:", ["+ جديد"] + types)
+            nt_t = st.text_input("صنف جديد:")
+        with col2:
+            st_tp = st.selectbox("الموضوع:", ["+ جديد"] + topics)
+            nt_tp = st.text_input("موضوع جديد:")
+        with col3:
+            st_l = st.selectbox("اللغة:", ["+ جديد"] + lgs)
+            nt_l = st.text_input("لغة جديدة:")
+        col4, col5, col6 = st.columns(3)
+        with col4: bc_cnt = st.number_input("عدد الكراتين:", min_value=0, value=0, step=1)
+        with col5: bq_in = st.number_input("الكمية داخل الكرتون:", min_value=1, value=1, step=1)
+        with col6: bp_val = st.number_input("سعر الكتاب:", min_value=0.0, value=0.0, step=0.10, format="%.2f")
+        if st.form_submit_button("💾 حفظ الكتاب وتوليد الباركود"):
+            if bn.strip():
+                pay = {"الكود": nxt_c, "اسم الكتاب": bn.strip(), "نوع الصنف": nt_t.strip() if st_t == "+ جديد" else st_t, "الموضوع": nt_tp.strip() if st_tp == "+ جديد" else st_tp, "اللغة": nt_l.strip() if st_l == "+ جديد" else st_l, "عدد الكراتين": int(bc_cnt), "الكمية داخل الكرتون": int(bq_in), "سعر الكتاب": float(bp_val)}
+                if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=pay, headers=HEADERS).ok:
+                    st.success(f"تم الحفظ بالكود {nxt_c}!")
+                    st.rerun()
+            else: st.error("أدخل اسم الكتاب!")
 
-        st.divider()
-        st.subheader("↩️ التراجع عن صرف معتمد (إعادة الكمية للمستودع)")
-        app_df = df_trans[df_trans["status"] == "approved"] if not df_trans.empty else pd.DataFrame()
-        if not app_df.empty:
-            app_df["rev_label"] = "#" + app_df["id"].astype(str) + " | " + app_df["book_name"] + " | " + app_df["cartons_out"].astype(str) + " كرتون | المستلم: " + app_df["recipient"].fillna("")
-            sel_rev = st.selectbox("اختر العملية المعتمدة للتراجع عنها:", app_df["rev_label"].tolist())
-            rev_row = app_df[app_df["rev_label"] == sel_rev].iloc[0]
-            if st.button("↩️ تأكيد التراجع وإرجاع الكراتين للمستودع"):
-                cur_bk = df_books[df_books["الكود"] == rev_row["book_code"]]
-                if not cur_bk.empty:
-                    restored_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) + int(rev_row["cartons_out"])
-                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(rev_row['book_code'])}"}, json={"عدد الكراتين": restored_qty}, headers=HEADERS)
-                requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(rev_row['id'])}"}, json={"status": "reversed"}, headers=HEADERS)
-                st.success(f"تم التراجع عن العملية #{rev_row['id']} وإرجاع {rev_row['cartons_out']} كرتون إلى رصيد المستودع بنجاح!")
+    st.divider()
+    up_xl = st.file_uploader("📤 استيراد جماعي من إكسل (.xlsx):", type=["xlsx"])
+    if up_xl:
+        df_x = pd.read_excel(up_xl)
+        st.dataframe(df_x.head(), use_container_width=True)
+        if st.button("🚀 تنفيذ الاستيراد الجماعي"):
+            sc = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
+            recs = [{"الكود": sc + i, "اسم الكتاب": str(r.get("اسم الكتاب", "")), "نوع الصنف": str(r.get("نوع الصنف", "")), "الموضوع": str(r.get("الموضوع", "")), "اللغة": str(r.get("اللغة", "")), "عدد الكراتين": int(r.get("عدد الكراتين", 0)), "الكمية داخل الكرتون": int(r.get("الكمية داخل الكرتون", 1)), "سعر الكتاب": float(r.get("سعر الكتاب", 0.0))} for i, r in df_x.iterrows()]
+            if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=recs, headers=HEADERS).ok:
+                st.success(f"تم استيراد {len(recs)} كتاب بنجاح!")
                 st.rerun()
-        else:
-            st.write("لا توجد عمليات صرف معتمدة للتراجع عنها.")
 
-    if st.session_state.active_tab == "✏️ تعديل / حذف الكتب":
-        if not df_books.empty:
-            s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
-            er = df_books[df_books["label"] == s_ed].iloc[0]
-            with st.form("f_ed_bk"):
-                en = st.text_input("اسم الكتاب:", value=str(er["اسم الكتاب"]))
-                et = st.text_input("نوع الصنف:", value=str(er["نوع الصنف"]))
-                etp = st.text_input("الموضوع:", value=str(er["الموضوع"]))
-                el = st.text_input("اللغة:", value=str(er["اللغة"]))
-                ec = st.number_input("عدد الكراتين:", value=int(er["عدد الكراتين"]), step=1)
-                eq = st.number_input("الكمية داخل الكرتون:", value=int(er["الكمية داخل الكرتون"]), step=1)
-                ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
-                b1, b2 = st.columns(2)
-                with b1:
-                    if st.form_submit_button("💾 حفظ التعديلات"):
-                        requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
-                        st.success("تم التعديل!")
+if role == "admin" and st.session_state.active_tab == "✅ اعتماد / تراجع الصرف":
+    st.subheader("⏳ أوامر صرف بانتظار الموافقة")
+    pending_df = df_trans[df_trans["status"] == "pending"] if not df_trans.empty else pd.DataFrame()
+    if not pending_df.empty:
+        for _, p_row in pending_df.iterrows():
+            with st.container(border=True):
+                st.write(f"**رقم الطلب:** #{p_row['id']} | **الكتاب:** {p_row['book_name']} (كود: {p_row['book_code']}) | **الكمية:** {p_row['cartons_out']} كرتون ({p_row['qty_out']} نسخة) | **المستلم:** {p_row['recipient']} | **بواسطة:** {p_row.get('requested_by', '')}")
+                b_ok, b_rej = st.columns(2)
+                with b_ok:
+                    if st.button(f"✅ موافقة وخصم من المستودع (#{p_row['id']})", key=f"app_{p_row['id']}"):
+                        cur_bk = df_books[df_books["الكود"] == p_row["book_code"]]
+                        if not cur_bk.empty and int(cur_bk.iloc[0]["عدد الكراتين"]) >= int(p_row["cartons_out"]):
+                            new_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) - int(p_row["cartons_out"])
+                            requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(p_row['book_code'])}"}, json={"عدد الكراتين": new_qty}, headers=HEADERS)
+                            requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, json={"status": "approved"}, headers=HEADERS)
+                            st.success("تم اعتماد الصرف وخصم الكمية بنجاح!")
+                            st.rerun()
+                        else:
+                            st.error("الرصيد المتوفر بالمستودع لم يعد يكفي لإتمام هذا الطلب!")
+                with b_rej:
+                    if st.button(f"❌ رفض وإلغاء الطلب (#{p_row['id']})", key=f"rej_{p_row['id']}"):
+                        requests.delete(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, headers=HEADERS)
+                        st.warning("تم رفض وحذف الطلب.")
                         st.rerun()
-                with b2:
-                    if st.form_submit_button("🗑️ حذف الكتاب نهائياً"):
-                        requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
-                        st.warning("تم الحذف!")
-                        st.rerun()
+    else:
+        st.info("لا توجد أوامر صرف معلقة حالياً.")
 
-    if st.session_state.active_tab == "👥 إدارة المستخدمين":
-        with st.form("f_add_usr"):
-            nu = st.text_input("اسم المستخدم الجديد:")
-            np = st.text_input("كلمة المرور:")
-            nr = st.selectbox("الصلاحية:", [("user", "مستخدم"), ("viewer", "مشاهد"), ("admin", "أدمن")], format_func=lambda x: x[1])
-            if st.form_submit_button("➕ إنشاء الحساب"):
-                if nu.strip() and np.strip():
-                    if requests.post(f"{SUPABASE_URL}/rest/v1/users", json={"username": nu.strip(), "password": np.strip(), "role": nr[0]}, headers=HEADERS).ok:
-                        st.success("تم الإنشاء! انسخ الرسالة وأرسلها للمستخدم:")
-                        st.code(f"رابط الدخول: {APP_URL}\nاسم المستخدم: {nu.strip()}\nكلمة المرور: {np.strip()}\nالصلاحية: {nr[1]}", language="text")
-                    else: st.error("اسم المستخدم موجود مسبقاً!")
-        df_au = get_data("users")
-        if not df_au.empty:
-            st.dataframe(df_au[["id", "username", "role"]], use_container_width=True, hide_index=True)
-            others = [x for x in df_au["username"].tolist() if x != "admin"]
-            if others:
-                du = st.selectbox("حذف مستخدم:", others)
-                if st.button("🗑️ حذف المستخدم"):
-                    requests.delete(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{du}"}, headers=HEADERS)
+    st.divider()
+    st.subheader("↩️ التراجع عن صرف معتمد (إعادة الكمية للمستودع)")
+    app_df = df_trans[df_trans["status"] == "approved"] if not df_trans.empty else pd.DataFrame()
+    if not app_df.empty:
+        app_df["rev_label"] = "#" + app_df["id"].astype(str) + " | " + app_df["book_name"] + " | " + app_df["cartons_out"].astype(str) + " كرتون | المستلم: " + app_df["recipient"].fillna("")
+        sel_rev = st.selectbox("اختر العملية المعتمدة للتراجع عنها:", app_df["rev_label"].tolist())
+        rev_row = app_df[app_df["rev_label"] == sel_rev].iloc[0]
+        if st.button("↩️ تأكيد التراجع وإرجاع الكراتين للمستودع"):
+            cur_bk = df_books[df_books["الكود"] == rev_row["book_code"]]
+            if not cur_bk.empty:
+                restored_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) + int(rev_row["cartons_out"])
+                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(rev_row['book_code'])}"}, json={"عدد الكراتين": restored_qty}, headers=HEADERS)
+            requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(rev_row['id'])}"}, json={"status": "reversed"}, headers=HEADERS)
+            st.success(f"تم التراجع عن العملية #{rev_row['id']} وإرجاع {rev_row['cartons_out']} كرتون إلى رصيد المستودع بنجاح!")
+            st.rerun()
+    else:
+        st.write("لا توجد عمليات صرف معتمدة للتراجع عنها.")
+
+if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذف الكتب":
+    if not df_books.empty:
+        s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
+        er = df_books[df_books["label"] == s_ed].iloc[0]
+        with st.form("f_ed_bk"):
+            en = st.text_input("اسم الكتاب:", value=str(er["اسم الكتاب"]))
+            et = st.text_input("نوع الصنف:", value=str(er["نوع الصنف"]))
+            etp = st.text_input("الموضوع:", value=str(er["الموضوع"]))
+            el = st.text_input("اللغة:", value=str(er["اللغة"]))
+            ec = st.number_input("عدد الكراتين:", value=int(er["عدد الكراتين"]), step=1)
+            eq = st.number_input("الكمية داخل الكرتون:", value=int(er["الكمية داخل الكرتون"]), step=1)
+            ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
+            b1, b2 = st.columns(2)
+            with b1:
+                if st.form_submit_button("💾 حفظ التعديلات"):
+                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
+                    st.success("تم التعديل!")
                     st.rerun()
+            with b2:
+                if st.form_submit_button("🗑️ حذف الكتاب نهائياً"):
+                    requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
+                    st.warning("تم الحذف!")
+                    st.rerun()
+
+if role == "admin" and st.session_state.active_tab == "👥 إدارة المستخدمين":
+    with st.form("f_add_usr"):
+        nu = st.text_input("اسم المستخدم الجديد:")
+        np = st.text_input("كلمة المرور:")
+        nr = st.selectbox("الصلاحية:", [("user", "مستخدم"), ("viewer", "مشاهد"), ("admin", "أدمن")], format_func=lambda x: x[1])
+        if st.form_submit_button("➕ إنشاء الحساب"):
+            if nu.strip() and np.strip():
+                if requests.post(f"{SUPABASE_URL}/rest/v1/users", json={"username": nu.strip(), "password": np.strip(), "role": nr[0]}, headers=HEADERS).ok:
+                    st.success("تم الإنشاء! انسخ الرسالة وأرسلها للمستخدم:")
+                    st.code(f"رابط الدخول: {APP_URL}\nاسم المستخدم: {nu.strip()}\nكلمة المرور: {np.strip()}\nالصلاحية: {nr[1]}", language="text")
+                else: st.error("اسم المستخدم موجود مسبقاً!")
+    df_au = get_data("users")
+    if not df_au.empty:
+        st.dataframe(df_au[["id", "username", "role"]], use_container_width=True, hide_index=True)
+        others = [x for x in df_au["username"].tolist() if x != "admin"]
+        if others:
+            du = st.selectbox("حذف مستخدم:", others)
+            if st.button("🗑️ حذف المستخدم"):
+                requests.delete(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{du}"}, headers=HEADERS)
+                st.rerun()
