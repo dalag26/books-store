@@ -3,4 +3,3 @@ requests
 pandas
 openpyxl
 python-barcode[images]
-streamlit-keyup
