@@ -202,7 +202,7 @@ if role in ("user", "admin"):
                     st.success("تمت إضافة الكراتين بنجاح!")
                     st.rerun()
 
-     if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
+if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
     nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
     st.info(f"الكود التلقائي للكتاب الجديد: **{nxt_c}**")
     types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
