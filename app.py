@@ -69,7 +69,6 @@ current_user = st.session_state.user
 role = current_user["role"]
 role_names_ar = {"admin": "أدمن (مدير النظام)", "user": "مستخدم", "viewer": "مشاهد"}
 
-# --- القائمة الجانبية (مع خيار تغيير كلمة المرور) ---
 with st.sidebar:
     st.success(f"مرحباً: **{current_user['username']}**")
     st.info(f"الصلاحية: **{role_names_ar.get(role, role)}**")
@@ -126,10 +125,13 @@ col4.metric("قيمة المنصرف مجاناً (ريال)", f"{total_spent_va
 st.divider()
 
 tabs_titles = ["📦 الجرد والباركود", "📋 سجل المنصرفات"]
-if role in ("user", "admin"):
-    tabs_titles += ["📤 تسجيل صرف", "📥 توريد كميات", "➕ إضافة كتاب / استيراد إكسل"]
+if role == "user" or role == "admin":
+    tabs_titles.append("📤 تسجيل صرف")
+    tabs_titles.append("📥 توريد كميات")
+    tabs_titles.append("➕ إضافة كتاب / استيراد إكسل")
 if role == "admin":
-    tabs_titles += ["✏️ تعديل / حذف الكتب", "👥 إدارة المستخدمين"]
+    tabs_titles.append("✏️ تعديل / حذف الكتب")
+    tabs_titles.append("👥 إدارة المستخدمين")
 
 tabs = st.tabs(tabs_titles)
 
@@ -180,7 +182,7 @@ with tabs[1]:
         st.write("لا توجد عمليات صرف مسجلة.")
 
 # --- صلاحيات المستخدم والأدمن ---
-if role in ("user", "admin"):
+if role == "user" or role == "admin":
     if not df_books.empty:
         df_books["label"] = df_books["الكود"].astype(str) + " - " + df_books["اسم الكتاب"] + " (" + df_books["اللغة"].fillna("") + ")"
 
@@ -188,7 +190,7 @@ if role in ("user", "admin"):
     with tabs[2]:
         st.subheader("تسجيل صرف كتب (توزيع مجاني)")
         if not df_books.empty:
-            selected_label = st.selectbox("اختر الكتاب:", df_books["label"].tolist())
+            selected_label = st.selectbox("اختر الكتاب:", df_books["label"].tolist(), key="disp_sel")
             book_row = df_books[df_books["label"] == selected_label].iloc[0]
             st.info(f"المتوفر: **{book_row['عدد الكراتين']} كرتون** | داخل الكرتون: **{book_row['الكمية داخل الكرتون']} نسخة** | سعر النسخة: **{book_row['سعر الكتاب']} ريال**")
             
@@ -214,4 +216,3 @@ if role in ("user", "admin"):
     with tabs[3]:
         st.subheader("إضافة كراتين لكتاب موجود")
         if not df_books.empty:
-            selected_add = st.selectbox("اختر الكتاب:", df_books["label"].tolist(), key="add_sel")
