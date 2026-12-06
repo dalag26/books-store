@@ -11,7 +11,7 @@ st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layou
 PROJECT_ID = "duwtjjmvznujvmerbpnw"
 SUPABASE_URL = f"https://{PROJECT_ID}.supabase.co"
 SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
-APP_URL = "https://streamlit.app"  # ضع رابط موقعك الفعلي هنا إذا كان مختلفاً
+APP_URL = "https://streamlit.app"
 
 HEADERS = {
     "apikey": SUPABASE_KEY,
@@ -20,7 +20,6 @@ HEADERS = {
     "Prefer": "return=representation"
 }
 
-# --- دوال قاعدة البيانات ---
 def load_users():
     r = requests.get(f"{SUPABASE_URL}/rest/v1/users", params={"select": "*"}, headers=HEADERS)
     return pd.DataFrame(r.json()) if r.status_code == 200 else pd.DataFrame()
@@ -46,7 +45,6 @@ def generate_barcode_image(code_val):
     EAN(str(code_val), writer=ImageWriter()).write(rv)
     return rv.getvalue()
 
-# --- شاشة تسجيل الدخول ---
 if "user" not in st.session_state:
     st.session_state.user = None
 
@@ -68,11 +66,9 @@ if not st.session_state.user:
     st.stop()
 
 current_user = st.session_state.user
-role = current_user["role"]  # admin, user, viewer
-
+role = current_user["role"]
 role_names_ar = {"admin": "أدمن (مدير النظام)", "user": "مستخدم", "viewer": "مشاهد"}
 
-# --- القائمة الجانبية ---
 with st.sidebar:
     st.success(f"مرحباً: **{current_user['username']}**")
     st.info(f"الصلاحية: **{role_names_ar.get(role, role)}**")
@@ -85,7 +81,6 @@ st.title("📚 نظام إدارة مستودع الكتب")
 df_books = load_books()
 df_trans = load_transactions()
 
-# --- فلتر اللغة في الصفحة الرئيسية وتحديث الإحصائيات ---
 languages_list = ["الكل"] + sorted(df_books["اللغة"].dropna().unique().tolist()) if not df_books.empty else ["الكل"]
 selected_lang = st.selectbox("🌐 تصفية وتقرير حسب اللغة:", languages_list)
 
@@ -96,7 +91,6 @@ else:
     view_books = df_books.copy()
     view_trans = df_trans.copy()
 
-# --- ملخص الإحصائيات (يتحدث تلقائياً حسب اللغة المختارة) ---
 col1, col2, col3, col4 = st.columns(4)
 total_cartons = int(view_books["عدد الكراتين"].sum()) if not view_books.empty else 0
 total_copies = int(view_books["إجمالي النسخ"].sum()) if not view_books.empty else 0
@@ -110,7 +104,6 @@ col4.metric("قيمة المنصرف مجاناً (ريال)", f"{total_spent_va
 
 st.divider()
 
-# --- بناء التبويبات حسب الصلاحية ---
 tabs_titles = ["📦 الجرد والباركود", "📋 سجل المنصرفات"]
 if role in ["user", "admin"]:
     tabs_titles += ["📤 تسجيل صرف", "📥 توريد كميات", "➕ إضافة كتاب / استيراد إكسل"]
@@ -119,7 +112,6 @@ if role == "admin":
 
 tabs = st.tabs(tabs_titles)
 
-# 1. الجرد والباركود (متاح للجميع)
 with tabs[0]:
     st.subheader(f"قائمة الكتب ({selected_lang})")
     search = st_keyup("🔍 ابحث فوراً (اكتب أي حرف من اسم الكتاب أو الموضوع أو الكود دون ضغط Enter):", key="live_search")
@@ -153,7 +145,6 @@ with tabs[0]:
                 st.image(bc_img, caption=f"باركود الكود: {bc_code}", width=250)
                 st.download_button("⬇️ تحميل صورة الباركود", data=bc_img, file_name=f"barcode_{bc_code}.png", mime="image/png")
 
-# 2. سجل المنصرفات (متاح للجميع)
 with tabs[1]:
     st.subheader(f"سجل الكتب المنصرفة مجاناً ({selected_lang})")
     if not view_trans.empty:
@@ -165,9 +156,7 @@ with tabs[1]:
     else:
         st.write("لا توجد عمليات صرف مسجلة.")
 
-# --- صلاحيات المستخدم والأدمن ---
 if role in ["user", "admin"]:
-    # 3. تسجيل صرف
     with tabs[2]:
         st.subheader("تسجيل صرف كتب (توزيع مجاني)")
         if not df_books.empty:
@@ -194,7 +183,6 @@ if role in ["user", "admin"]:
                         st.success("تم الصرف بنجاح!")
                         st.rerun()
 
-    # 4. توريد كميات
     with tabs[3]:
         st.subheader("إضافة كراتين لكتاب موجود")
         if not df_books.empty:
@@ -208,5 +196,10 @@ if role in ["user", "admin"]:
                     st.success(f"تمت الإضافة! الرصيد الجديد: {upd_c} كرتون.")
                     st.rerun()
 
-    # 5. إضافة كتاب جديد / استيراد جماعي
     with tabs[4]:
+        st.subheader("➕ إضافة كتاب جديد (بكود وباركود تلقائي)")
+        next_code = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
+        st.info(f"الكود التلقائي للكتاب الجديد سيكون: **{next_code}**")
+        
+        existing_types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
+        existing_topics = sorted(df_books["الموضوع"].dropna().unique().tolist()) if not df_books.empty else []
