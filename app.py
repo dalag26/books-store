@@ -7,15 +7,16 @@ import io
 st.set_page_config(page_title="مستودع الكتب", page_icon="📚", layout="wide")
 
 # الاتصال بقاعدة البيانات
-url = st.secrets["SUPABASE_URL"]
-key = st.secrets["SUPABASE_KEY"]
+url = st.secrets["SUPABASE_URL"].strip()
+key = st.secrets["SUPABASE_KEY"].strip()
 supabase = create_client(url, key)
 
 # دالة جلب البيانات
 def load_books():
-    res = supabase.table("books").select("*").order("الكود").execute()
+    res = supabase.table("books").select("*").execute()
     df = pd.DataFrame(res.data)
     if not df.empty:
+        df = df.sort_values(by="الكود").reset_index(drop=True)
         df["إجمالي النسخ"] = df["عدد الكراتين"] * df["الكمية داخل الكرتون"]
         df["القيمة الإجمالية"] = (df["إجمالي النسخ"] * df["سعر الكتاب"]).round(2)
     return df
