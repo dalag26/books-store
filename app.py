@@ -22,11 +22,11 @@ HEADERS = {
 
 def load_users():
     r = requests.get(f"{SUPABASE_URL}/rest/v1/users", params={"select": "*"}, headers=HEADERS)
-    return pd.DataFrame(r.json()) if r.status_code == 200 else pd.DataFrame()
+    return pd.DataFrame(r.json()) if r.ok else pd.DataFrame()
 
 def load_books():
     r = requests.get(f"{SUPABASE_URL}/rest/v1/books", params={"select": "*"}, headers=HEADERS)
-    if r.status_code != 200:
+    if not r.ok:
         return pd.DataFrame()
     df = pd.DataFrame(r.json())
     if not df.empty:
@@ -37,7 +37,7 @@ def load_books():
 
 def load_transactions():
     r = requests.get(f"{SUPABASE_URL}/rest/v1/transactions", params={"select": "*", "order": "created_at.desc"}, headers=HEADERS)
-    return pd.DataFrame(r.json()) if r.status_code == 200 else pd.DataFrame()
+    return pd.DataFrame(r.json()) if r.ok else pd.DataFrame()
 
 def generate_barcode_image(code_val):
     EAN = barcode.get_barcode_class('code128')
@@ -69,9 +69,30 @@ current_user = st.session_state.user
 role = current_user["role"]
 role_names_ar = {"admin": "أدمن (مدير النظام)", "user": "مستخدم", "viewer": "مشاهد"}
 
+# --- القائمة الجانبية (مع خيار تغيير كلمة المرور) ---
 with st.sidebar:
     st.success(f"مرحباً: **{current_user['username']}**")
     st.info(f"الصلاحية: **{role_names_ar.get(role, role)}**")
+    
+    with st.expander("🔑 تغيير كلمة المرور"):
+        with st.form("change_pass_form"):
+            new_pass = st.text_input("كلمة المرور الجديدة:", type="password")
+            confirm_pass = st.text_input("تأكيد كلمة المرور:", type="password")
+            if st.form_submit_button("تحديث كلمة المرور"):
+                if new_pass.strip() and new_pass == confirm_pass:
+                    r_p = requests.patch(
+                        f"{SUPABASE_URL}/rest/v1/users",
+                        params={"username": f"eq.{current_user['username']}"},
+                        json={"password": new_pass.strip()},
+                        headers=HEADERS
+                    )
+                    if r_p.ok:
+                        st.success("تم تغيير كلمة المرور بنجاح!")
+                    else:
+                        st.error("حدث خطأ أثناء التحديث.")
+                else:
+                    st.error("كلمتا المرور غير متطابقتين أو فارغة!")
+
     if st.button("🚪 تسجيل الخروج", use_container_width=True):
         st.session_state.user = None
         st.rerun()
@@ -105,13 +126,14 @@ col4.metric("قيمة المنصرف مجاناً (ريال)", f"{total_spent_va
 st.divider()
 
 tabs_titles = ["📦 الجرد والباركود", "📋 سجل المنصرفات"]
-if role in ["user", "admin"]:
+if role in ("user", "admin"):
     tabs_titles += ["📤 تسجيل صرف", "📥 توريد كميات", "➕ إضافة كتاب / استيراد إكسل"]
 if role == "admin":
     tabs_titles += ["✏️ تعديل / حذف الكتب", "👥 إدارة المستخدمين"]
 
 tabs = st.tabs(tabs_titles)
 
+# 1. الجرد والباركود
 with tabs[0]:
     st.subheader(f"قائمة الكتب ({selected_lang})")
     search = st_keyup("🔍 ابحث فوراً (اكتب أي حرف من اسم الكتاب أو الموضوع أو الكود دون ضغط Enter):", key="live_search")
@@ -145,6 +167,7 @@ with tabs[0]:
                 st.image(bc_img, caption=f"باركود الكود: {bc_code}", width=250)
                 st.download_button("⬇️ تحميل صورة الباركود", data=bc_img, file_name=f"barcode_{bc_code}.png", mime="image/png")
 
+# 2. سجل المنصرفات
 with tabs[1]:
     st.subheader(f"سجل الكتب المنصرفة مجاناً ({selected_lang})")
     if not view_trans.empty:
@@ -156,11 +179,15 @@ with tabs[1]:
     else:
         st.write("لا توجد عمليات صرف مسجلة.")
 
-if role in ["user", "admin"]:
+# --- صلاحيات المستخدم والأدمن ---
+if role in ("user", "admin"):
+    if not df_books.empty:
+        df_books["label"] = df_books["الكود"].astype(str) + " - " + df_books["اسم الكتاب"] + " (" + df_books["اللغة"].fillna("") + ")"
+
+    # 3. تسجيل صرف
     with tabs[2]:
         st.subheader("تسجيل صرف كتب (توزيع مجاني)")
         if not df_books.empty:
-            df_books["label"] = df_books["الكود"].astype(str) + " - " + df_books["اسم الكتاب"] + " (" + df_books["اللغة"].fillna("") + ")"
             selected_label = st.selectbox("اختر الكتاب:", df_books["label"].tolist())
             book_row = df_books[df_books["label"] == selected_label].iloc[0]
             st.info(f"المتوفر: **{book_row['عدد الكراتين']} كرتون** | داخل الكرتون: **{book_row['الكمية داخل الكرتون']} نسخة** | سعر النسخة: **{book_row['سعر الكتاب']} ريال**")
@@ -183,23 +210,8 @@ if role in ["user", "admin"]:
                         st.success("تم الصرف بنجاح!")
                         st.rerun()
 
+    # 4. توريد كميات
     with tabs[3]:
         st.subheader("إضافة كراتين لكتاب موجود")
         if not df_books.empty:
             selected_add = st.selectbox("اختر الكتاب:", df_books["label"].tolist(), key="add_sel")
-            add_row = df_books[df_books["label"] == selected_add].iloc[0]
-            with st.form("add_stock_form"):
-                c_added = st.number_input("عدد الكراتين المضافة:", min_value=1, step=1)
-                if st.form_submit_button("➕ إضافة للمخزون"):
-                    upd_c = int(add_row["عدد الكراتين"]) + int(c_added)
-                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(add_row['الكود'])}"}, json={"عدد الكراتين": upd_c}, headers=HEADERS)
-                    st.success(f"تمت الإضافة! الرصيد الجديد: {upd_c} كرتون.")
-                    st.rerun()
-
-    with tabs[4]:
-        st.subheader("➕ إضافة كتاب جديد (بكود وباركود تلقائي)")
-        next_code = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
-        st.info(f"الكود التلقائي للكتاب الجديد سيكون: **{next_code}**")
-        
-        existing_types = sorted(df_books["نوع الصنف"].dropna().unique().tolist()) if not df_books.empty else []
-        existing_topics = sorted(df_books["الموضوع"].dropna().unique().tolist()) if not df_books.empty else []
