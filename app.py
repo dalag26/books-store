@@ -17,10 +17,7 @@ def get_data(table, order=None):
     params = {"select": "*"}
     if order: params["order"] = order
     r = requests.get(f"{SUPABASE_URL}/rest/v1/{table}", params=params, headers=HEADERS)
-    if not r.ok:
-        st.error(f"خطأ من قاعدة البيانات ({table}): {r.status_code} - {r.text}")
-        return pd.DataFrame()
-    return pd.DataFrame(r.json())
+    return pd.DataFrame(r.json()) if r.ok else pd.DataFrame()
 
 def get_barcode(code):
     rv = io.BytesIO()
@@ -37,7 +34,7 @@ if not st.session_state.user:
         if st.form_submit_button("دخول"):
             df_u = get_data("users")
             if not df_u.empty:
-                m = df_u[(df_u["username"].astype(str) == u.strip()) & (df_u["password"].astype(str) == p.strip())]
+                m = df_u[(df_u["username"].astype(str).str.strip() == u.strip()) & (df_u["password"].astype(str).str.strip() == p.strip())]
                 if not m.empty:
                     st.session_state.user = m.iloc[0].to_dict()
                     st.rerun()
@@ -73,22 +70,32 @@ if not df_books.empty:
     df_books["القيمة الإجمالية"] = (df_books["إجمالي النسخ"] * df_books["سعر الكتاب"]).round(2)
     df_books["label"] = df_books["الكود"].astype(str) + " - " + df_books["اسم الكتاب"] + " (" + df_books["اللغة"].fillna("") + ")"
 
+if not df_trans.empty and "status" not in df_trans.columns:
+    df_trans["status"] = "approved"
+
 langs = ["الكل"] + sorted(df_books["اللغة"].dropna().unique().tolist()) if not df_books.empty else ["الكل"]
 sel_lang = st.selectbox("🌐 تصفية وتقرير حسب اللغة:", langs)
 
 v_books = df_books[df_books["اللغة"] == sel_lang].copy() if (sel_lang != "الكل" and not df_books.empty) else df_books.copy()
 v_trans = df_trans[df_trans["language"] == sel_lang].copy() if (sel_lang != "الكل" and not df_trans.empty) else df_trans.copy()
 
+approved_trans = v_trans[v_trans["status"] == "approved"] if not v_trans.empty else pd.DataFrame()
+pending_count = len(df_trans[df_trans["status"] == "pending"]) if not df_trans.empty else 0
+
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("إجمالي الكراتين", f"{int(v_books['عدد الكراتين'].sum()):,}" if not v_books.empty else "0")
 c2.metric("إجمالي النسخ", f"{int(v_books['إجمالي النسخ'].sum()):,}" if not v_books.empty else "0")
 c3.metric("قيمة المخزون (ريال)", f"{float(v_books['القيمة الإجمالية'].sum()):,.2f}" if not v_books.empty else "0.00")
-c4.metric("قيمة المنصرف مجاناً", f"{float(v_trans['total_value'].sum()):,.2f}" if not v_trans.empty else "0.00")
+c4.metric("قيمة المنصرف المعتمد", f"{float(approved_trans['total_value'].sum()):,.2f}" if not approved_trans.empty else "0.00")
+
+if role == "admin" and pending_count > 0:
+    st.warning(f"🔔 يوجد لديك **{pending_count}** أمر صرف بانتظار موافقتك في تبويب (اعتماد / تراجع الصرف).")
+
 st.divider()
 
 t_names = ["📦 الجرد والباركود", "📋 سجل المنصرفات"]
-if role in ("user", "admin"): t_names += ["📤 تسجيل صرف", "📥 توريد كميات", "➕ إضافة كتاب / استيراد"]
-if role == "admin": t_names += ["✏️ تعديل / حذف الكتب", "👥 إدارة المستخدمين"]
+if role in ("user", "admin"): t_names += ["📤 طلب أمر صرف", "📥 توريد كميات", "➕ إضافة كتاب / استيراد"]
+if role == "admin": t_names += ["✅ اعتماد / تراجع الصرف", "✏️ تعديل / حذف الكتب", "👥 إدارة المستخدمين"]
 tabs = st.tabs(t_names)
 
 with tabs[0]:
@@ -113,29 +120,41 @@ with tabs[0]:
                 st.download_button("⬇️ تحميل الباركود", img_bc, f"barcode_{code_bc}.png", "image/png")
 
 with tabs[1]:
-    st.dataframe(v_trans, use_container_width=True, hide_index=True)
     if not v_trans.empty:
+        disp_trans = v_trans.copy()
+        status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
+        disp_trans["الحالة"] = disp_trans["status"].map(status_map).fillna(disp_trans["status"])
+        st.dataframe(disp_trans.drop(columns=["status"], errors="ignore"), use_container_width=True, hide_index=True)
         buf_t = io.BytesIO()
-        with pd.ExcelWriter(buf_t, engine='openpyxl') as w: v_trans.to_excel(w, index=False)
+        with pd.ExcelWriter(buf_t, engine='openpyxl') as w: disp_trans.to_excel(w, index=False)
         st.download_button("📥 تحميل سجل المنصرفات", buf_t.getvalue(), f"منصرفات_{sel_lang}.xlsx")
+    else:
+        st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
     with tabs[2]:
+        st.subheader("📤 إنشاء أمر صرف جديد (يُعتمد من الأدمن)")
         if not df_books.empty:
             s_disp = st.selectbox("اختر الكتاب للصرف:", df_books["label"].tolist(), key="d_sel")
             b_row = df_books[df_books["label"] == s_disp].iloc[0]
-            st.info(f"المتوفر: **{b_row['عدد الكراتين']} كرتون** | السعة: **{b_row['الكمية داخل الكرتون']}** | السعر: **{b_row['سعر الكتاب']}**")
+            st.info(f"المتوفر بالمستودع: **{b_row['عدد الكراتين']} كرتون** | السعة: **{b_row['الكمية داخل الكرتون']}** | السعر: **{b_row['سعر الكتاب']}**")
             with st.form("f_disp"):
-                c_out = st.number_input("عدد الكراتين المنصرفة:", min_value=1, max_value=max(1, int(b_row["عدد الكراتين"])), step=1)
+                c_out = st.number_input("عدد الكراتين المطلوب صرفها:", min_value=1, max_value=max(1, int(b_row["عدد الكراتين"])), step=1)
                 rec = st.text_input("الجهة المستلمة:")
-                if st.form_submit_button("✅ تأكيد الصرف"):
+                if st.form_submit_button("📩 إرسال أمر الصرف للموافقة"):
                     if b_row["عدد الكراتين"] >= c_out:
                         q_o = int(c_out) * int(b_row["الكمية داخل الكرتون"])
                         v_o = round(q_o * float(b_row["سعر الكتاب"]), 2)
-                        requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(b_row['الكود'])}"}, json={"عدد الكراتين": int(b_row["عدد الكراتين"]) - int(c_out)}, headers=HEADERS)
-                        requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json={"book_code": int(b_row["الكود"]), "book_name": b_row["اسم الكتاب"], "language": b_row["اللغة"], "cartons_out": int(c_out), "qty_out": q_o, "total_value": v_o, "recipient": rec}, headers=HEADERS)
-                        st.success("تم الصرف بنجاح!")
-                        st.rerun()
+                        res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json={
+                            "book_code": int(b_row["الكود"]), "book_name": b_row["اسم الكتاب"], "language": b_row["اللغة"],
+                            "cartons_out": int(c_out), "qty_out": q_o, "total_value": v_o, "recipient": rec,
+                            "status": "pending", "requested_by": user["username"]
+                        }, headers=HEADERS)
+                        if res_p.ok:
+                            st.success("تم إرسال أمر الصرف بنجاح! وهو الآن بانتظار موافقة الأدمن لخصم الكمية.")
+                            st.rerun()
+                    else:
+                        st.error("الكمية المطلوبة أكبر من المتوفر بالمستودع!")
 
     with tabs[3]:
         if not df_books.empty:
@@ -148,7 +167,6 @@ if role in ("user", "admin"):
                     requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": int(a_row["عدد الكراتين"]) + int(c_in)}, headers=HEADERS)
                     st.success("تمت إضافة الكراتين بنجاح!")
                     st.rerun()
-
     with tabs[4]:
         nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
         st.info(f"الكود التلقائي للكتاب الجديد: **{nxt_c}**")
@@ -193,6 +211,51 @@ if role in ("user", "admin"):
 
 if role == "admin":
     with tabs[5]:
+        st.subheader("⏳ أوامر صرف بانتظار الموافقة")
+        pending_df = df_trans[df_trans["status"] == "pending"] if not df_trans.empty else pd.DataFrame()
+        if not pending_df.empty:
+            for _, p_row in pending_df.iterrows():
+                with st.container(border=True):
+                    st.write(f"**رقم الطلب:** #{p_row['id']} | **الكتاب:** {p_row['book_name']} (كود: {p_row['book_code']}) | **الكمية:** {p_row['cartons_out']} كرتون ({p_row['qty_out']} نسخة) | **المستلم:** {p_row['recipient']} | **بواسطة:** {p_row.get('requested_by', '')}")
+                    b_ok, b_rej = st.columns(2)
+                    with b_ok:
+                        if st.button(f"✅ موافقة وخصم من المستودع (#{p_row['id']})", key=f"app_{p_row['id']}"):
+                            cur_bk = df_books[df_books["الكود"] == p_row["book_code"]]
+                            if not cur_bk.empty and int(cur_bk.iloc[0]["عدد الكراتين"]) >= int(p_row["cartons_out"]):
+                                new_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) - int(p_row["cartons_out"])
+                                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(p_row['book_code'])}"}, json={"عدد الكراتين": new_qty}, headers=HEADERS)
+                                requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, json={"status": "approved"}, headers=HEADERS)
+                                st.success("تم اعتماد الصرف وخصم الكمية بنجاح!")
+                                st.rerun()
+                            else:
+                                st.error("الرصيد المتوفر بالمستودع لم يعد يكفي لإتمام هذا الطلب!")
+                    with b_rej:
+                        if st.button(f"❌ رفض وإلغاء الطلب (#{p_row['id']})", key=f"rej_{p_row['id']}"):
+                            requests.delete(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(p_row['id'])}"}, headers=HEADERS)
+                            st.warning("تم رفض وحذف الطلب.")
+                            st.rerun()
+        else:
+            st.info("لا توجد أوامر صرف معلقة حالياً.")
+
+        st.divider()
+        st.subheader("↩️ التراجع عن صرف معتمد (إعادة الكمية للمستودع)")
+        app_df = df_trans[df_trans["status"] == "approved"] if not df_trans.empty else pd.DataFrame()
+        if not app_df.empty:
+            app_df["rev_label"] = "#" + app_df["id"].astype(str) + " | " + app_df["book_name"] + " | " + app_df["cartons_out"].astype(str) + " كرتون | المستلم: " + app_df["recipient"].fillna("")
+            sel_rev = st.selectbox("اختر العملية المعتمدة للتراجع عنها:", app_df["rev_label"].tolist())
+            rev_row = app_df[app_df["rev_label"] == sel_rev].iloc[0]
+            if st.button("↩️ تأكيد التراجع وإرجاع الكراتين للمستودع"):
+                cur_bk = df_books[df_books["الكود"] == rev_row["book_code"]]
+                if not cur_bk.empty:
+                    restored_qty = int(cur_bk.iloc[0]["عدد الكراتين"]) + int(rev_row["cartons_out"])
+                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(rev_row['book_code'])}"}, json={"عدد الكراتين": restored_qty}, headers=HEADERS)
+                requests.patch(f"{SUPABASE_URL}/rest/v1/transactions", params={"id": f"eq.{int(rev_row['id'])}"}, json={"status": "reversed"}, headers=HEADERS)
+                st.success(f"تم التراجع عن العملية #{rev_row['id']} وإرجاع {rev_row['cartons_out']} كرتون إلى رصيد المستودع بنجاح!")
+                st.rerun()
+        else:
+            st.write("لا توجد عمليات صرف معتمدة للتراجع عنها.")
+
+    with tabs[6]:
         if not df_books.empty:
             s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
             er = df_books[df_books["label"] == s_ed].iloc[0]
@@ -216,7 +279,7 @@ if role == "admin":
                         st.warning("تم الحذف!")
                         st.rerun()
 
-    with tabs[6]:
+    with tabs[7]:
         with st.form("f_add_usr"):
             nu = st.text_input("اسم المستخدم الجديد:")
             np = st.text_input("كلمة المرور:")
@@ -236,4 +299,3 @@ if role == "admin":
                 if st.button("🗑️ حذف المستخدم"):
                     requests.delete(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{du}"}, headers=HEADERS)
                     st.rerun()
-
