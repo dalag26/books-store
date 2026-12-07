@@ -221,7 +221,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
                         <td style="padding: 8px;">{r_p.get('recipient', '')}</td>
                     </tr>
                     """
-            else:
+    else:
                 pdf_rows = "<tr><td colspan='8' style='padding: 15px;'>لا توجد عمليات منصرفة معتمدة في هذه الفترة</td></tr>"
 
             report_html = f"""
