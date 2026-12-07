@@ -304,7 +304,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
     clean_rep = rep_df.drop(columns=["status", "التاريخ_dt", "السنة", "الشهر"], errors="ignore")
     st.dataframe(clean_rep, use_container_width=True, hide_index=True)
 
-        buf_t = io.BytesIO()
+    buf_t = io.BytesIO()
         with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
             clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
             if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
