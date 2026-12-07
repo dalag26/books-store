@@ -106,11 +106,17 @@ v_trans = df_trans[df_trans["language"] == sel_lang].copy() if (sel_lang != "ا�
 approved_trans = v_trans[v_trans["status"] == "approved"] if not v_trans.empty else pd.DataFrame()
 pending_count = len(df_trans[df_trans["status"] == "pending"]) if not df_trans.empty else 0
 
-c1, c2, c3, c4 = st.columns(4)
+curr_copies = int(v_books['إجمالي النسخ'].sum()) if not v_books.empty else 0
+spent_copies = int(approved_trans['qty_out'].sum()) if not approved_trans.empty else 0
+total_all_copies = curr_copies + spent_copies
+dispense_pct = (spent_copies / total_all_copies * 100) if total_all_copies > 0 else 0.0
+
+c1, c2, c3, c4, c5 = st.columns(5)
 c1.metric("إجمالي الكراتين", f"{int(v_books['عدد الكراتين'].sum()):,}" if not v_books.empty else "0")
-c2.metric("إجمالي النسخ", f"{int(v_books['إجمالي النسخ'].sum()):,}" if not v_books.empty else "0")
+c2.metric("إجمالي النسخ", f"{curr_copies:,}")
 c3.metric("قيمة المخزون (ريال)", f"{float(v_books['القيمة الإجمالية'].sum()):,.2f}" if not v_books.empty else "0.00")
 c4.metric("قيمة المنصرف المعتمد", f"{float(approved_trans['total_value'].sum()):,.2f}" if not approved_trans.empty else "0.00")
+c5.metric("نسبة الصرف", f"{dispense_pct:.1f}%")
 
 if role == "admin" and pending_count > 0:
     st.warning(f"🔔 يوجد لديك **{pending_count}** أمر صرف بانتظار موافقتك في قسم (اعتماد / تراجع الصرف).")
