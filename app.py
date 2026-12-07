@@ -205,15 +205,14 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             lang_note = f" (اللغة: {sel_lang})" if sel_lang != "الكل" else ""
             header_title = f"تقرير المنصرف من الكتب لشهر {m_title} وعام {y_title}{lang_note}"
 
-            pdf_rows = ""
+                       pdf_rows = ""
             if not app_rep.empty:
                 for idx_p, (_, r_p) in enumerate(app_rep.iterrows(), 1):
                     d_p = str(r_p.get("created_at", ""))[:10]
                     pdf_rows += f"""
                     <tr>
                         <td style="padding: 8px;">{idx_p}</td>
-                        <td style="padding: 8px;">{d_p}</td>
-                        <td style="padding: 8px;">{r_p.get('order_id') or r_p.get('id')}</td>
+                        <td style="padding: 8px; white-space: nowrap;">{d_p}</td>
                         <td style="padding: 8px; text-align: right;">{r_p['book_name']}</td>
                         <td style="padding: 8px;">{r_p.get('language', '')}</td>
                         <td style="padding: 8px;">{r_p['cartons_out']}</td>
@@ -223,7 +222,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
                     </tr>
                     """
             else:
-                pdf_rows = "<tr><td colspan='9' style='padding: 15px;'>لا توجد عمليات منصرفة معتمدة في هذه الفترة</td></tr>"
+                pdf_rows = "<tr><td colspan='8' style='padding: 15px;'>لا توجد عمليات منصرفة معتمدة في هذه الفترة</td></tr>"
 
             report_html = f"""
             <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14px; color: #000; background: #fff; padding: 25px; border: 1px solid #ccc;">
@@ -235,8 +234,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
                     <thead style="background-color: #f0f2f6;">
                         <tr>
                             <th style="padding: 8px;">م</th>
-                            <th style="padding: 8px;">التاريخ</th>
-                            <th style="padding: 8px;">رقم الأمر</th>
+                            <th style="padding: 8px; white-space: nowrap;">التاريخ</th>
                             <th style="padding: 8px;">اسم الكتاب</th>
                             <th style="padding: 8px;">اللغة</th>
                             <th style="padding: 8px;">الكراتين</th>
@@ -248,7 +246,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
                     <tbody>
                         {pdf_rows}
                         <tr style="background-color: #f8f9fa; font-weight: bold;">
-                            <td colspan="5" style="padding: 10px;">الإجمالي الكلي للفترة</td>
+                            <td colspan="4" style="padding: 10px;">الإجمالي الكلي للفترة</td>
                             <td style="padding: 10px;">{tot_c_rep:,}</td>
                             <td style="padding: 10px;">{tot_q_rep:,}</td>
                             <td style="padding: 10px;">{tot_v_rep:,.2f}</td>
@@ -256,6 +254,9 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
                         </tr>
                     </tbody>
                 </table>
+
+          
+           
 
                 <div style="display: flex; justify-content: space-between; margin-top: 50px; padding: 0 30px; font-family: Arial, sans-serif; font-size: 14px;">
                     <div style="text-align: center;">
