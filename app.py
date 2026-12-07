@@ -298,7 +298,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             monthly_sum["إجمالي_القيمة_ريال"] = monthly_sum["إجمالي_القيمة_ريال"].round(2)
             st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
 
-        st.markdown("#### 📄 سجل العمليات التفصيلي:")
+    st.markdown("#### 📄 سجل العمليات التفصيلي:")
         status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
         rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
         clean_rep = rep_df.drop(columns=["status", "التاريخ_dt", "السنة", "الشهر"], errors="ignore")
@@ -309,7 +309,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
             if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
                 monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
-        st.download_button(
+    st.download_button(
             f"📥 تحميل التقرير ({sel_lang} - {sel_year} - {sel_month_label}) إكسل",
             buf_t.getvalue(),
             f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
