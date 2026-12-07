@@ -174,7 +174,6 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             9: "09 - سبتمبر", 10: "10 - أكتوبر", 11: "11 - نوفمبر", 12: "12 - ديسمبر"
         }
 
-        # فلاتر السنة والشهر
         col_y, col_m = st.columns(2)
         with col_y:
             years_list = ["الكل"] + sorted([int(y) for y in disp_trans["السنة"].unique() if y > 0], reverse=True)
@@ -189,14 +188,104 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             m_num = int(sel_month_label.split(" - ")[0])
             rep_df = rep_df[rep_df["الشهر"] == m_num]
 
-        # ملخص المنصرفات المعتمدة فقط للفترة المختارة
-        app_rep = rep_df[rep_df["status"] == "approved"]
-        m1, m2, m3 = st.columns(3)
-        m1.metric("إجمالي الكراتين المنصرفة", f"{int(app_rep['cartons_out'].sum()):,}" if not app_rep.empty else "0")
-        m2.metric("إجمالي النسخ المنصرفة", f"{int(app_rep['qty_out'].sum()):,}" if not app_rep.empty else "0")
-        m3.metric("إجمالي القيمة المنصرفة (ريال)", f"{float(app_rep['total_value'].sum()):,.2f}" if not app_rep.empty else "0.00")
+        app_rep = rep_df[rep_df["status"] == "approved"].copy()
+        tot_c_rep = int(app_rep['cartons_out'].sum()) if not app_rep.empty else 0
+        tot_q_rep = int(app_rep['qty_out'].sum()) if not app_rep.empty else 0
+        tot_v_rep = float(app_rep['total_value'].sum()) if not app_rep.empty else 0.0
 
-        # عرض جدول ملخص شهري عند اختيار سنة محددة مع "الكل" في الشهور
+        m1, m2, m3 = st.columns(3)
+        m1.metric("إجمالي الكراتين المنصرفة", f"{tot_c_rep:,}")
+        m2.metric("إجمالي النسخ المنصرفة", f"{tot_q_rep:,}")
+        m3.metric("إجمالي القيمة المنصرفة (ريال)", f"{tot_v_rep:,.2f}")
+
+        # --- قسم معاينة وطباعة تقرير PDF الرسمي ---
+        with st.expander("🖨️ معاينة وطباعة تقرير PDF الرسمي (خط Arial حجم 14)"):
+            m_title = sel_month_label.split(" - ")[1] if " - " in sel_month_label else "جميع الأشهر"
+            y_title = str(sel_year) if sel_year != "الكل" else "جميع الأعوام"
+            lang_note = f" (اللغة: {sel_lang})" if sel_lang != "الكل" else ""
+            header_title = f"تقرير المنصرف من الكتب لشهر {m_title} وعام {y_title}{lang_note}"
+
+            pdf_rows = ""
+            if not app_rep.empty:
+                for idx_p, (_, r_p) in enumerate(app_rep.iterrows(), 1):
+                    d_p = str(r_p.get("created_at", ""))[:10]
+                    pdf_rows += f"""
+                    <tr>
+                        <td style="padding: 8px;">{idx_p}</td>
+                        <td style="padding: 8px;">{d_p}</td>
+                        <td style="padding: 8px;">{r_p.get('order_id') or r_p.get('id')}</td>
+                        <td style="padding: 8px; text-align: right;">{r_p['book_name']}</td>
+                        <td style="padding: 8px;">{r_p.get('language', '')}</td>
+                        <td style="padding: 8px;">{r_p['cartons_out']}</td>
+                        <td style="padding: 8px;">{r_p['qty_out']}</td>
+                        <td style="padding: 8px;">{float(r_p['total_value']):,.2f}</td>
+                        <td style="padding: 8px;">{r_p.get('recipient', '')}</td>
+                    </tr>
+                    """
+            else:
+                pdf_rows = "<tr><td colspan='9' style='padding: 15px;'>لا توجد عمليات منصرفة معتمدة في هذه الفترة</td></tr>"
+
+            report_html = f"""
+            <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14px; color: #000; background: #fff; padding: 25px; border: 1px solid #ccc;">
+                <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 20px;">
+                    <h2 style="font-family: Arial, sans-serif; font-size: 20px; margin: 0;">{header_title}</h2>
+                </div>
+
+                <table style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14px;" border="1">
+                    <thead style="background-color: #f0f2f6;">
+                        <tr>
+                            <th style="padding: 8px;">م</th>
+                            <th style="padding: 8px;">التاريخ</th>
+                            <th style="padding: 8px;">رقم الأمر</th>
+                            <th style="padding: 8px;">اسم الكتاب</th>
+                            <th style="padding: 8px;">اللغة</th>
+                            <th style="padding: 8px;">الكراتين</th>
+                            <th style="padding: 8px;">النسخ</th>
+                            <th style="padding: 8px;">القيمة (ريال)</th>
+                            <th style="padding: 8px;">الجهة المستلمة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {pdf_rows}
+                        <tr style="background-color: #f8f9fa; font-weight: bold;">
+                            <td colspan="5" style="padding: 10px;">الإجمالي الكلي للفترة</td>
+                            <td style="padding: 10px;">{tot_c_rep:,}</td>
+                            <td style="padding: 10px;">{tot_q_rep:,}</td>
+                            <td style="padding: 10px;">{tot_v_rep:,.2f}</td>
+                            <td style="padding: 10px;">-</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div style="display: flex; justify-content: space-between; margin-top: 50px; padding: 0 30px; font-family: Arial, sans-serif; font-size: 14px;">
+                    <div style="text-align: center;">
+                        <b>مسؤول المستودع</b><br><br>
+                        الاسم: ..............................<br><br>
+                        التوقيع: .............................
+                    </div>
+                    <div style="text-align: center;">
+                        <b>اعتماد الإدارة</b><br><br>
+                        الاسم: ..............................<br><br>
+                        التوقيع: .............................
+                    </div>
+                </div>
+
+                <div class="no-print" style="text-align: center; margin-top: 25px;">
+                    <button onclick="window.print()" style="background: #1f77b4; color: white; border: none; padding: 10px 25px; font-family: Arial, sans-serif; font-size: 15px; border-radius: 6px; cursor: pointer;">
+                        🖨️ طباعة أو حفظ كملف PDF
+                    </button>
+                </div>
+            </div>
+            <style>
+                @media print {{
+                    .no-print {{ display: none !important; }}
+                    body {{ margin: 0; padding: 0; }}
+                }}
+            </style>
+            """
+            calc_h = 420 + (len(app_rep) * 38)
+            components.html(report_html, height=min(calc_h, 900), scrolling=True)
+
         if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
             st.markdown(f"#### 📈 الملخص الشهري لعام {sel_year} (العمليات المعتمدة):")
             monthly_sum = app_rep.groupby("الشهر", as_index=False).agg(
