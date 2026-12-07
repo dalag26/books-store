@@ -314,7 +314,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             buf_t.getvalue(),
             f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
         )
-    else:
+else:
         st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
