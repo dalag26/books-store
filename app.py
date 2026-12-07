@@ -224,7 +224,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
     else:
                 pdf_rows = "<tr><td colspan='8' style='padding: 15px;'>لا توجد عمليات منصرفة معتمدة في هذه الفترة</td></tr>"
 
-            report_html = f"""
+    report_html = f"""
             <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14px; color: #000; background: #fff; padding: 25px; border: 1px solid #ccc;">
                 <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 20px;">
                     <h2 style="font-family: Arial, sans-serif; font-size: 20px; margin: 0;">{header_title}</h2>
