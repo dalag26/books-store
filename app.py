@@ -205,8 +205,8 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             lang_note = f" (اللغة: {sel_lang})" if sel_lang != "الكل" else ""
             header_title = f"تقرير المنصرف من الكتب لشهر {m_title} وعام {y_title}{lang_note}"
 
-                       pdf_rows = ""
-            if not app_rep.empty:
+        pdf_rows = ""
+        if not app_rep.empty:
                 for idx_p, (_, r_p) in enumerate(app_rep.iterrows(), 1):
                     d_p = str(r_p.get("created_at", ""))[:10]
                     pdf_rows += f"""
