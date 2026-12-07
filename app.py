@@ -310,16 +310,38 @@ if role in ("user", "admin"):
                                 st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
 
 if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد كميات":
+    st.subheader("📥 توريد وإضافة كراتين لكتاب موجود")
     if not df_books.empty:
         s_add = st.selectbox("اختر الكتاب للتوريد:", df_books["label"].tolist(), key="a_sel")
         a_row = df_books[df_books["label"] == s_add].iloc[0]
-        st.info(f"الرصيد الحالي: **{a_row['عدد الكراتين']} كرتون**")
+        st.info(f"الرصيد الحالي: **{a_row['عدد الكراتين']} كرتون** | السعة: **{a_row['الكمية داخل الكرتون']} نسخة/كرتون**")
         with st.form("f_add_stk"):
             c_in = st.number_input("عدد الكراتين الموردة (المضافة):", min_value=1, value=1, step=1)
-            if st.form_submit_button("➕ إضافة للمخزون"):
-                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": int(a_row["عدد الكراتين"]) + int(c_in)}, headers=HEADERS)
-                st.success("تمت إضافة الكراتين بنجاح!")
-                st.rerun()
+            sup_notes = st.text_input("ملاحظات / مصدر التوريد (اختياري):")
+            if st.form_submit_button("➕ إضافة للمخزون وتسجيل العملية"):
+                new_cartons = int(a_row["عدد الكراتين"]) + int(c_in)
+                qty_added = int(c_in) * int(a_row["الكمية داخل الكرتون"])
+                r_upd = requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(a_row['الكود'])}"}, json={"عدد الكراتين": new_cartons}, headers=HEADERS)
+                if r_upd.ok:
+                    requests.post(f"{SUPABASE_URL}/rest/v1/supplies", json={
+                        "book_code": int(a_row["الكود"]),
+                        "book_name": a_row["اسم الكتاب"],
+                        "language": a_row["اللغة"],
+                        "cartons_in": int(c_in),
+                        "qty_in": qty_added,
+                        "added_by": user["username"],
+                        "notes": sup_notes.strip()
+                    }, headers=HEADERS)
+                    st.success(f"تمت إضافة {c_in} كرتون ({qty_added} نسخة) وتسجيلها في سجل التوريدات!")
+                    st.rerun()
+
+    st.divider()
+    st.subheader("📜 سجل عمليات التوريد السابقة")
+    df_sup = get_data("supplies", "created_at.desc")
+    if not df_sup.empty:
+        st.dataframe(df_sup, use_container_width=True, hide_index=True)
+    else:
+        st.info("لا توجد عمليات توريد مسجلة في السجل بعد.")
 
 if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة كتاب / استيراد":
     nxt_c = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
@@ -507,6 +529,7 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
         st.write("لا توجد أوامر صرف معتمدة للتراجع عنها.")
 
 if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذف الكتب":
+    st.subheader("✏️ تعديل بيانات كتاب أو حذفه (للأدمن فقط)")
     if not df_books.empty:
         s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
         er = df_books[df_books["label"] == s_ed].iloc[0]
@@ -518,19 +541,46 @@ if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذ�
             ec = st.number_input("عدد الكراتين:", value=int(er["عدد الكراتين"]), step=1)
             eq = st.number_input("الكمية داخل الكرتون:", value=int(er["الكمية داخل الكرتون"]), step=1)
             ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
-            b1, b2 = st.columns(2)
-            with b1:
-                if st.form_submit_button("💾 حفظ التعديلات"):
-                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
-                    st.success("تم التعديل!")
-                    st.rerun()
-            with b2:
-                if st.form_submit_button("🗑️ حذف الكتاب نهائياً"):
-                    requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
-                    st.warning("تم الحذف!")
-                    st.rerun()
+            if st.form_submit_button("💾 حفظ التعديلات", type="primary"):
+                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
+                st.success("تم التعديل بنجاح!")
+                st.rerun()
+
+        st.divider()
+        with st.expander("⚠️ منطقة الخطر: حذف الكتاب نهائياً"):
+            st.warning(f"أنت على وشك حذف كتاب: **{er['اسم الكتاب']}** (كود: {er['الكود']}) نهائياً من قاعدة البيانات!")
+            confirm_del_bk = st.checkbox("نعم، أؤكد رغبتي في حذف هذا الكتاب نهائياً ولا يمكن التراجع عن ذلك.", key="chk_del_bk")
+            if st.button("🗑️ تنفيذ الحذف النهائي للكتاب", disabled=not confirm_del_bk):
+                requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
+                st.success("تم حذف الكتاب نهائياً!")
+                st.rerun()
 
 if role == "admin" and st.session_state.active_tab == "👥 إدارة المستخدمين":
+    st.subheader("💾 النسخة الاحتياطية الشاملة للنظام")
+    st.caption("تحميل ملف إكسل واحد يحتوي على 4 أوراق: (الجرد الكامل، سجل المنصرفات، سجل التوريدات، وقائمة المستخدمين).")
+    if st.button("📦 تجهيز النسخة الاحتياطية الشاملة الآن"):
+        df_sup_bk = get_data("supplies", "created_at.desc")
+        df_usr_bk = get_data("users")
+        bk_buf = io.BytesIO()
+        with pd.ExcelWriter(bk_buf, engine='openpyxl') as writer:
+            if not df_books.empty:
+                df_books.drop(columns=["label"], errors="ignore").to_excel(writer, index=False, sheet_name="الجرد_الكامل")
+            if not df_trans.empty:
+                df_trans.to_excel(writer, index=False, sheet_name="سجل_المنصرفات")
+            if not df_sup_bk.empty:
+                df_sup_bk.to_excel(writer, index=False, sheet_name="سجل_التوريدات")
+            if not df_usr_bk.empty:
+                df_usr_bk[["id", "username", "role", "created_at"]].to_excel(writer, index=False, sheet_name="المستخدمين")
+        st.download_button(
+            label="⬇️ اضغط هنا لتحميل ملف النسخة الاحتياطية (.xlsx)",
+            data=bk_buf.getvalue(),
+            file_name=f"نسخة_احتياطية_مستودع_الكتب_{pd.Timestamp.now().strftime('%Y-%m-%d')}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            type="primary"
+        )
+
+    st.divider()
+    st.subheader("➕ إضافة مستخدم جديد")
     with st.form("f_add_usr"):
         nu = st.text_input("اسم المستخدم الجديد:")
         np = st.text_input("كلمة المرور:")
@@ -541,12 +591,17 @@ if role == "admin" and st.session_state.active_tab == "👥 إدارة المس�
                     st.success("تم الإنشاء! انسخ الرسالة وأرسلها للمستخدم:")
                     st.code(f"رابط الدخول: {APP_URL}\nاسم المستخدم: {nu.strip()}\nكلمة المرور: {np.strip()}\nالصلاحية: {nr[1]}", language="text")
                 else: st.error("اسم المستخدم موجود مسبقاً!")
+
+    st.divider()
+    st.subheader("👥 قائمة المستخدمين وحذف الحسابات")
     df_au = get_data("users")
     if not df_au.empty:
         st.dataframe(df_au[["id", "username", "role"]], use_container_width=True, hide_index=True)
         others = [x for x in df_au["username"].tolist() if x != "admin"]
         if others:
-            du = st.selectbox("حذف مستخدم:", others)
-            if st.button("🗑️ حذف المستخدم"):
+            du = st.selectbox("اختر مستخدماً لحذفه:", others)
+            confirm_del_usr = st.checkbox(f"تأكيد حذف حساب المستخدم ({du}) نهائياً", key="chk_del_usr")
+            if st.button("🗑️ حذف المستخدم", disabled=not confirm_del_usr):
                 requests.delete(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{du}"}, headers=HEADERS)
+                st.success(f"تم حذف المستخدم {du}!")
                 st.rerun()
