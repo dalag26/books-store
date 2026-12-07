@@ -287,7 +287,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
     calc_h = 420 + (len(app_rep) * 38)
     components.html(report_html, height=min(calc_h, 900), scrolling=True)
 
-        if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
+if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
             st.markdown(f"#### 📈 الملخص الشهري لعام {sel_year} (العمليات المعتمدة):")
             monthly_sum = app_rep.groupby("الشهر", as_index=False).agg(
                 عدد_العمليات=("id", "count"),
