@@ -299,7 +299,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
             st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
 
     st.markdown("#### 📄 سجل العمليات التفصيلي:")
-        status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
+    status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
         rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
         clean_rep = rep_df.drop(columns=["status", "التاريخ_dt", "السنة", "الشهر"], errors="ignore")
         st.dataframe(clean_rep, use_container_width=True, hide_index=True)
