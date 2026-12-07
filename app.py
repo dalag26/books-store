@@ -384,12 +384,13 @@ if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة 
     if up_xl:
         df_x = pd.read_excel(up_xl)
         st.dataframe(df_x.head(), use_container_width=True)
-        if st.button("🚀 تنفيذ الاستيراد الجماعي"):
-            sc = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
-            recs = [{"الكود": sc + i, "اسم الكتاب": str(r.get("اسم الكتاب", "")), "نوع الصنف": str(r.get("نوع الصنف", "")), "الموضوع": str(r.get("الموضوع", "")), "اللغة": str(r.get("اللغة", "")), "عدد الكراتين": int(r.get("عدد الكراتين", 0)), "الكمية داخل الكرتون": int(r.get("الكمية داخل الكرتون", 1)), "سعر الكتاب": float(r.get("سعر الكتاب", 0.0))} for i, r in df_x.iterrows()]
-            if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=recs, headers=HEADERS).ok:
-                st.success(f"تم استيراد {len(recs)} كتاب بنجاح!")
-                st.rerun()
+        if st.button("🚀 تنفيذ الاستيراد الجماعي", key="bulk_btn"):
+            with st.spinner("جاري استيراد الكتب، يرجى الانتظار..."):
+                sc = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
+                recs = [{"الكود": sc + i, "اسم الكتاب": str(r.get("اسم الكتاب", "")), "نوع الصنف": str(r.get("نوع الصنف", "")), "الموضوع": str(r.get("الموضوع", "")), "اللغة": str(r.get("اللغة", "")), "عدد الكراتين": int(r.get("عدد الكراتين", 0)), "الكمية داخل الكرتون": int(r.get("الكمية داخل الكرتون", 1)), "سعر الكتاب": float(r.get("سعر الكتاب", 0.0))} for i, r in df_x.iterrows()]
+                if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=recs, headers=HEADERS).ok:
+                    st.success(f"تم استيراد {len(recs)} كتاب بنجاح!")
+                    st.rerun()
 
 if role == "admin" and st.session_state.active_tab == "✅ اعتماد / تراجع الصرف":
     st.subheader("⏳ أوامر صرف بانتظار التسليم والاعتماد")
