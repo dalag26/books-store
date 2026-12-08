@@ -240,24 +240,63 @@ st.divider()
 
 if st.session_state.active_tab == "📦 الجرد والباركود":
     st.caption("💡 للبحث الفوري دون ضغط Enter: مرر الفأرة فوق الجدول واضغط أيقونة العدسة 🔍 في أعلى يمين الجدول.")
-    search = st.text_input("🔍 أو اكتب هنا واضغط Enter للبحث في كامل الجدول:", key="s_live")
+    col_s1, col_s2 = st.columns([3, 1.2])
+    with col_s1:
+        search = st.text_input("🔍 أو اكتب هنا واضغط Enter للبحث في كامل الجدول:", key="s_live")
+    with col_s2:
+        st.write("")
+        st.write("")
+        hide_zero = st.checkbox("☑️ إخفاء الكتب النافدة (رصيد 0)", value=False, key="chk_hide_zero")
+
     f_df = v_books.drop(columns=["label"], errors="ignore").copy()
+    if hide_zero and not f_df.empty:
+        f_df = f_df[f_df["عدد الكراتين"] > 0]
     if search and not f_df.empty:
         f_df = f_df[f_df.astype(str).apply(lambda x: x.str.contains(search, case=False, na=False)).any(axis=1)]
+
     st.dataframe(f_df, use_container_width=True, hide_index=True)
+
     if not f_df.empty:
-        col_a, col_b = st.columns([1, 2])
+        col_a, col_b = st.columns([1, 2.5])
         with col_a:
             buf = io.BytesIO()
-            with pd.ExcelWriter(buf, engine='openpyxl') as w: f_df.to_excel(w, index=False)
+            with pd.ExcelWriter(buf, engine='openpyxl') as w:
+                f_df.to_excel(w, index=False)
             st.download_button(f"📥 تحميل تقرير ({sel_lang})", buf.getvalue(), f"تقرير_{sel_lang}.xlsx")
+
         with col_b:
-            with st.expander("🏷️ عرض وطباعة الباركود"):
-                sel_bc = st.selectbox("اختر الكتاب:", (f_df["الكود"].astype(str) + " - " + f_df["اسم الكتاب"]).tolist())
-                code_bc = sel_bc.split(" - ")[0]
-                img_bc = get_barcode(code_bc)
-                st.image(img_bc, width=220)
-                st.download_button("⬇️ تحميل الباركود", img_bc, f"barcode_{code_bc}.png", "image/png")
+            with st.expander("🏷️ عرض وطباعة الباركود (فردي أو جماعي A4)"):
+                bc_mode = st.radio("نوع الطباعة:", ["كتاب واحد", "طباعة جماعية لعدة كتب (صفحة A4)"], horizontal=True, key="bc_mode")
+                if bc_mode == "كتاب واحد":
+                    sel_bc = st.selectbox("اختر الكتاب:", (f_df["الكود"].astype(str) + " - " + f_df["اسم الكتاب"]).tolist())
+                    code_bc = sel_bc.split(" - ")[0]
+                    img_bc = get_barcode(code_bc)
+                    st.image(img_bc, width=220)
+                    st.download_button("⬇️ تحميل الباركود", img_bc, f"barcode_{code_bc}.png", "image/png")
+                else:
+                    opts_bc = (f_df["الكود"].astype(str) + " - " + f_df["اسم الكتاب"]).tolist()
+                    sel_multi_bc = st.multiselect("اختر الكتب لطباعة ملصقاتها دفعة واحدة:", opts_bc, default=opts_bc[:min(6, len(opts_bc))])
+                    if sel_multi_bc:
+                        cards_html = ""
+                        for item_bc in sel_multi_bc:
+                            c_code, c_name = item_bc.split(" - ", 1)
+                            b64_img = base64.b64encode(get_barcode(c_code)).decode("utf-8")
+                            cards_html += f"""
+                            <div style="border:1px dashed #666; border-radius:6px; padding:8px; text-align:center; width:30%; display:inline-block; margin:1%; box-sizing:border-box; page-break-inside:avoid;">
+                                <div style="font-size:12px; font-weight:bold; margin-bottom:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{c_name}</div>
+                                <img src="data:image/png;base64,{b64_img}" style="max-width:100%; height:55px;">
+                            </div>
+                            """
+                        a4_html = f"""
+                        <div dir="rtl" style="font-family:Arial,sans-serif; background:#fff; padding:10px;">
+                            <div class="no-print" style="text-align:center; margin-bottom:10px;">
+                                <button onclick="window.print()" style="background:#1f77b4; color:#fff; border:none; padding:8px 20px; border-radius:6px; cursor:pointer; font-size:14px;">🖨️ طباعة ملصقات A4</button>
+                            </div>
+                            <div>{cards_html}</div>
+                        </div>
+                        <style>@media print {{ .no-print {{ display:none !important; }} }}</style>
+                        """
+                        components.html(a4_html, height=340, scrolling=True)
 
 if st.session_state.active_tab == "📋 سجل المنصرفات":
     st.subheader(f"📊 تقارير وسجل المنصرفات ({sel_lang})")
@@ -495,13 +534,16 @@ if role in ("user", "admin"):
                                     "status": "pending",
                                     "requested_by": user["username"]
                                 })
-                            res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json=payloads, headers=HEADERS)
-                            if res_p.ok:
-                                st.session_state.order_cart = []
-                                st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن!")
-                                st.rerun()
-                            else:
-                                st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
+                                with st.spinner("جاري إرسال الطلب..."):
+                                                res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json=payloads, headers=HEADERS)
+                                                if res_p.ok:
+                                                    st.session_state.order_cart = []
+                                                    log_audit(user["username"], "طلب أمر صرف", f"إنشاء أمر صرف {oid} للجهة: {rec.strip()}")
+                                                    clear_cache()
+                                                    st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن!")
+                                                    st.rerun()
+                                                else:
+                                                    st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
 
 if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد كميات":
     st.subheader("📥 توريد وإضافة كراتين لكتاب موجود")
@@ -527,6 +569,8 @@ if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد
                         "notes": sup_notes.strip()
                     }, headers=HEADERS)
                     st.success(f"تمت إضافة {c_in} كرتون ({qty_added} نسخة) وتسجيلها في سجل التوريدات!")
+                    log_audit(user["username"], "توريد كميات", f"إضافة {c_in} كرتون لكتاب: {a_row['اسم الكتاب']}")
+                    clear_cache()
                     st.rerun()
 
     st.divider()
@@ -577,6 +621,8 @@ if role in ("user", "admin") and st.session_state.active_tab == "➕ إضافة 
                 sc = int(df_books["الكود"].max()) + 1 if not df_books.empty else 1
                 recs = [{"الكود": sc + i, "اسم الكتاب": str(r.get("اسم الكتاب", "")), "نوع الصنف": str(r.get("نوع الصنف", "")), "الموضوع": str(r.get("الموضوع", "")), "اللغة": str(r.get("اللغة", "")), "عدد الكراتين": int(r.get("عدد الكراتين", 0)), "الكمية داخل الكرتون": int(r.get("الكمية داخل الكرتون", 1)), "سعر الكتاب": float(r.get("سعر الكتاب", 0.0))} for i, r in df_x.iterrows()]
                 if requests.post(f"{SUPABASE_URL}/rest/v1/books", json=recs, headers=HEADERS).ok:
+                    log_audit(user["username"], "استيراد جماعي", f"استيراد {len(recs)} كتاب من ملف إكسل")
+                    clear_cache()
                     st.success(f"تم استيراد {len(recs)} كتاب بنجاح!")
                     st.rerun()
 
@@ -745,6 +791,8 @@ if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذ�
                 ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
                 if st.form_submit_button("💾 حفظ التعديلات", type="primary"):
                     requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
+                    log_audit(user["username"], "تعديل كتاب", f"تعديل بيانات كتاب ({en.strip()}) كود {er['الكود']}")
+                    clear_cache()
                     st.success("تم التعديل بنجاح!")
                     st.rerun()
 
@@ -756,6 +804,8 @@ if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذ�
                     requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
                     st.session_state["e_sel"] = None
                     st.session_state["chk_del_bk"] = False
+                    log_audit(user["username"], "حذف كتاب نهائياً", f"حذف كتاب ({er['اسم الكتاب']}) كود {er['الكود']}")
+                    clear_cache()
                     st.success("تم حذف الكتاب نهائياً!")
                     st.rerun()
 
@@ -807,6 +857,19 @@ if role == "admin" and st.session_state.active_tab == "👥 إدارة المس�
             confirm_del_usr = st.checkbox(f"تأكيد حذف حساب المستخدم ({du}) نهائياً", key="chk_del_usr")
             if st.button("🗑️ حذف المستخدم", disabled=not confirm_del_usr):
                 requests.delete(f"{SUPABASE_URL}/rest/v1/users", params={"username": f"eq.{du}"}, headers=HEADERS)
+                log_audit(user["username"], "حذف مستخدم", f"حذف حساب المستخدم: {du}")
+                clear_cache()
                 st.success(f"تم حذف المستخدم {du}!")
                 st.rerun()
-
+    st.divider()
+    st.subheader("🛡️ سجل الرقابة ومتابعة العمليات (Audit Log)")
+    df_audit = get_data("audit_logs", "created_at.desc")
+    if not df_audit.empty:
+    df_audit_disp = df_audit.rename(columns={
+    "id": "م", "created_at": "التاريخ والوقت", "username": "المستخدم",
+    "action": "نوع العملية", "details": "التفاصيل"
+    })
+    df_audit_disp["التاريخ والوقت"] = df_audit_disp["التاريخ والوقت"].astype(str).str[:19].str.replace("T", " ")
+    st.dataframe(df_audit_disp, use_container_width=True, hide_index=True)
+    else:
+    st.info("لا توجد عمليات مسجلة في سجل الرقابة بعد.")
