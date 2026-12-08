@@ -628,29 +628,38 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
 if role == "admin" and st.session_state.active_tab == "✏️ تعديل / حذف الكتب":
     st.subheader("✏️ تعديل بيانات كتاب أو حذفه (للأدمن فقط)")
     if not df_books.empty:
-        s_ed = st.selectbox("اختر الكتاب للتعديل أو الحذف:", df_books["label"].tolist(), key="e_sel")
-        er = df_books[df_books["label"] == s_ed].iloc[0]
-        with st.form("f_ed_bk"):
-            en = st.text_input("اسم الكتاب:", value=str(er["اسم الكتاب"]))
-            et = st.text_input("نوع الصنف:", value=str(er["نوع الصنف"]))
-            etp = st.text_input("الموضوع:", value=str(er["الموضوع"]))
-            el = st.text_input("اللغة:", value=str(er["اللغة"]))
-            ec = st.number_input("عدد الكراتين:", value=int(er["عدد الكراتين"]), step=1)
-            eq = st.number_input("الكمية داخل الكرتون:", value=int(er["الكمية داخل الكرتون"]), step=1)
-            ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
-            if st.form_submit_button("💾 حفظ التعديلات", type="primary"):
-                requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
-                st.success("تم التعديل بنجاح!")
-                st.rerun()
+        s_ed = st.selectbox(
+            "اختر الكتاب للتعديل أو الحذف:",
+            df_books["label"].tolist(),
+            index=None,
+            placeholder="ابحث بالاسم أو الكود واختر الكتاب...",
+            key="e_sel"
+        )
+        if s_ed:
+            er = df_books[df_books["label"] == s_ed].iloc[0]
+            with st.form("f_ed_bk"):
+                en = st.text_input("اسم الكتاب:", value=str(er["اسم الكتاب"]))
+                et = st.text_input("نوع الصنف:", value=str(er["نوع الصنف"]))
+                etp = st.text_input("الموضوع:", value=str(er["الموضوع"]))
+                el = st.text_input("اللغة:", value=str(er["اللغة"]))
+                ec = st.number_input("عدد الكراتين:", value=int(er["عدد الكراتين"]), step=1)
+                eq = st.number_input("الكمية داخل الكرتون:", value=int(er["الكمية داخل الكرتون"]), step=1)
+                ep = st.number_input("سعر الكتاب:", value=float(er["سعر الكتاب"]), step=0.10, format="%.2f")
+                if st.form_submit_button("💾 حفظ التعديلات", type="primary"):
+                    requests.patch(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, json={"اسم الكتاب": en.strip(), "نوع الصنف": et.strip(), "الموضوع": etp.strip(), "اللغة": el.strip(), "عدد الكراتين": int(ec), "الكمية داخل الكرتون": int(eq), "سعر الكتاب": float(ep)}, headers=HEADERS)
+                    st.success("تم التعديل بنجاح!")
+                    st.rerun()
 
-        st.divider()
-        with st.expander("⚠️ منطقة الخطر: حذف الكتاب نهائياً"):
-            st.warning(f"أنت على وشك حذف كتاب: **{er['اسم الكتاب']}** (كود: {er['الكود']}) نهائياً من قاعدة البيانات!")
-            confirm_del_bk = st.checkbox("نعم، أؤكد رغبتي في حذف هذا الكتاب نهائياً ولا يمكن التراجع عن ذلك.", key="chk_del_bk")
-            if st.button("🗑️ تنفيذ الحذف النهائي للكتاب", disabled=not confirm_del_bk):
-                requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
-                st.success("تم حذف الكتاب نهائياً!")
-                st.rerun()
+            st.divider()
+            with st.expander("⚠️ منطقة الخطر: حذف الكتاب نهائياً"):
+                st.warning(f"أنت على وشك حذف كتاب: **{er['اسم الكتاب']}** (كود: {er['الكود']}) نهائياً من قاعدة البيانات!")
+                confirm_del_bk = st.checkbox("نعم، أؤكد رغبتي في حذف هذا الكتاب نهائياً ولا يمكن التراجع عن ذلك.", key="chk_del_bk")
+                if st.button("🗑️ تنفيذ الحذف النهائي للكتاب", disabled=not confirm_del_bk):
+                    requests.delete(f"{SUPABASE_URL}/rest/v1/books", params={"الكود": f"eq.{int(er['الكود'])}"}, headers=HEADERS)
+                    st.session_state["e_sel"] = None
+                    st.session_state["chk_del_bk"] = False
+                    st.success("تم حذف الكتاب نهائياً!")
+                    st.rerun()
 
 if role == "admin" and st.session_state.active_tab == "👥 إدارة المستخدمين":
     st.subheader("💾 النسخة الاحتياطية الشاملة للنظام")
