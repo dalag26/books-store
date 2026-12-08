@@ -865,11 +865,11 @@ if role == "admin" and st.session_state.active_tab == "👥 إدارة المس�
     st.subheader("🛡️ سجل الرقابة ومتابعة العمليات (Audit Log)")
     df_audit = get_data("audit_logs", "created_at.desc")
     if not df_audit.empty:
-    df_audit_disp = df_audit.rename(columns={
-    "id": "م", "created_at": "التاريخ والوقت", "username": "المستخدم",
-    "action": "نوع العملية", "details": "التفاصيل"
+        df_audit_disp = df_audit.rename(columns={
+            "id": "م", "created_at": "التاريخ والوقت", "username": "المستخدم",
+            "action": "نوع العملية", "details": "التفاصيل"
     })
-    df_audit_disp["التاريخ والوقت"] = df_audit_disp["التاريخ والوقت"].astype(str).str[:19].str.replace("T", " ")
-    st.dataframe(df_audit_disp, use_container_width=True, hide_index=True)
+        df_audit_disp["التاريخ والوقت"] = df_audit_disp["التاريخ والوقت"].astype(str).str[:19].str.replace("T", " ")
+        st.dataframe(df_audit_disp, use_container_width=True, hide_index=True)
     else:
-    st.info("لا توجد عمليات مسجلة في سجل الرقابة بعد.")
+        st.info("لا توجد عمليات مسجلة في سجل الرقابة بعد.")
