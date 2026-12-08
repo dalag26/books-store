@@ -4,6 +4,7 @@ import streamlit.components.v1 as components
 import pandas as pd
 import requests
 import io
+import base64
 import os
 from datetime import datetime
 import barcode
@@ -43,12 +44,36 @@ SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
 APP_URL = "https://streamlit.app"
 HEADERS = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
+@st.cache_data(ttl=25)
 def get_data(table, order=None):
     params = {"select": "*"}
     if order: params["order"] = order
     r = requests.get(f"{SUPABASE_URL}/rest/v1/{table}", params=params, headers=HEADERS)
     return pd.DataFrame(r.json()) if r.ok else pd.DataFrame()
 
+def clear_cache():
+    st.cache_data.clear()
+
+def log_audit(username, action, details):
+    try:
+        requests.post(f"{SUPABASE_URL}/rest/v1/audit_logs", json={"username": username, "action": action, "details": details}, headers=HEADERS)
+    except Exception:
+        pass
+
+def get_logo_html():
+    df_set = get_data("settings")
+    if not df_set.empty and "key" in df_set.columns:
+        row = df_set[df_set["key"] == "app_logo"]
+        if not row.empty and str(row.iloc[0]["value"]).strip():
+            b64 = str(row.iloc[0]["value"]).strip()
+            return f"<div style='text-align:right;'><img src='data:image/png;base64,{b64}' style='max-height:46px; max-width:110px; border-radius:6px; object-fit:contain;'></div>"
+    # الشعار الافتراضي المدمج (أيقونة كتب + مستودع الكتب)
+    return """
+    <div style='display:inline-flex; align-items:center; gap:6px; background:linear-gradient(135deg,#1e3a8a,#2563eb); color:#fff; padding:5px 12px; border-radius:8px; font-weight:bold; font-size:13px; box-shadow:0 1px 3px rgba(0,0,0,0.12); white-space:nowrap;'>
+        <span style='font-size:18px;'>📚</span>
+        <span>مستودع الكتب</span>
+    </div>
+    """
 def get_barcode(code):
     rv = io.BytesIO()
     barcode.get_barcode_class('code128')(str(code), writer=ImageWriter()).write(rv)
@@ -118,14 +143,17 @@ if role == "admin":
             up_logo = st.file_uploader("اختر صورة الشعار (PNG / JPG):", type=["png", "jpg", "jpeg"], key="logo_up")
             if up_logo is not None:
                 if st.button("💾 اعتماد الشعار", use_container_width=True):
-                    with open(LOGO_PATH, "wb") as f:
-                        f.write(up_logo.getbuffer())
-                    st.success("تم تحديث الشعار!")
-                    st.rerun()
-            if os.path.exists(LOGO_PATH):
-                if st.button("🗑️ حذف الشعار", use_container_width=True):
-                    os.remove(LOGO_PATH)
-                    st.rerun()
+                    b64_str = base64.b64encode(up_logo.getvalue()).decode("utf-8")
+                    upsert_headers = {**HEADERS, "Prefer": "resolution=merge-duplicates,return=representation"}
+                    r_logo = requests.post(f"{SUPABASE_URL}/rest/v1/settings", json={"key": "app_logo", "value": b64_str}, headers=upsert_headers)
+                    if r_logo.ok:
+                        clear_cache()
+                        st.success("تم حفظ الشعار في قاعدة البيانات!")
+                        st.rerun()
+            if st.button("🔄 استعادة الشعار الافتراضي", use_container_width=True):
+                requests.delete(f"{SUPABASE_URL}/rest/v1/settings", params={"key": "eq.app_logo"}, headers=HEADERS)
+                clear_cache()
+                st.rerun()
 
 with top_out:
     if st.button("🚪 خروج", use_container_width=True):
@@ -133,13 +161,7 @@ with top_out:
         st.rerun()
 
 with top_logo:
-    if os.path.exists(LOGO_PATH):
-        st.image(LOGO_PATH, width=75)
-    else:
-        st.markdown(
-            "<div style='border:1px dashed #ccc; border-radius:6px; text-align:center; font-size:11px; color:#888; padding:4px;'>مكان الشعار</div>",
-            unsafe_allow_html=True
-        )
+    st.markdown(get_logo_html(), unsafe_allow_html=True)
 
 st.markdown("<h4 style='text-align: center; margin-top: 0px; margin-bottom: 15px;'>📚 نظام إدارة مستودع الكتب</h4>", unsafe_allow_html=True)
 
