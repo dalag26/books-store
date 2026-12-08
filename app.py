@@ -200,7 +200,15 @@ c5.metric("نسبة الصرف", f"{dispense_pct:.1f}%")
 
 if role == "admin" and pending_count > 0:
     st.warning(f"🔔 يوجد لديك **{pending_count}** أمر صرف بانتظار موافقتك في قسم (اعتماد / تراجع الصرف).")
-
+if not df_books.empty:
+    low_stock = df_books[df_books["عدد الكراتين"] <= 3]
+    if not low_stock.empty:
+        with st.expander(f"📉 تنبيه انخفاض المخزون: يوجد ({len(low_stock)}) كتاب رصيده 3 كراتين أو أقل — اضغط للعرض"):
+            st.dataframe(
+                low_stock[["الكود", "اسم الكتاب", "اللغة", "عدد الكراتين", "إجمالي النسخ"]],
+                use_container_width=True,
+                hide_index=True
+            )
 st.divider()
 
 t_names = ["📦 الجرد والباركود", "📋 سجل المنصرفات"]
