@@ -4,6 +4,8 @@ import streamlit.components.v1 as components
 import pandas as pd
 import requests
 import io
+import os
+from datetime import datetime
 import barcode
 from barcode.writer import ImageWriter
 
@@ -73,10 +75,31 @@ user = st.session_state.user
 role = user["role"]
 roles_ar = {"admin": "أدمن", "user": "مستخدم", "viewer": "مشاهد"}
 
-# --- شريط علوي مدمج بخط صغير ---
-top_info, top_pw, top_out = st.columns([5, 2, 1.5])
+# --- شريط علوي مدمج (بيانات المستخدم + التاريخ + الأزرار + الشعار يميناً) ---
+LOGO_PATH = "app_logo.png"
+today_str = datetime.now().strftime("%Y/%m/%d")
+
+if role == "admin":
+    top_info, top_date, top_pw, top_logo_btn, top_out, top_spacer, top_logo = st.columns(
+        [2.0, 1.3, 1.3, 1.1, 1.0, 2.3, 1.0], gap="small"
+    )
+else:
+    top_info, top_date, top_pw, top_out, top_spacer, top_logo = st.columns(
+        [2.0, 1.3, 1.3, 1.0, 3.4, 1.0], gap="small"
+    )
+
 with top_info:
-    st.markdown(f"<div style='font-size:13px; padding-top:6px; color:#555;'>👤 <b>{user['username']}</b> ({roles_ar.get(role, role)})</div>", unsafe_allow_html=True)
+    st.markdown(
+        f"<div class='top-bar-user' style='font-size:13px; padding-top:4px; color:#555; white-space:nowrap;'>👤 <b>{user['username']}</b> ({roles_ar.get(role, role)})</div>",
+        unsafe_allow_html=True
+    )
+
+with top_date:
+    st.markdown(
+        f"<div style='font-size:13px; padding-top:4px; color:#555; white-space:nowrap;'>📅 {today_str}</div>",
+        unsafe_allow_html=True
+    )
+
 with top_pw:
     with st.popover("🔑 كلمة المرور", use_container_width=True):
         with st.form("chg_pw"):
@@ -88,10 +111,35 @@ with top_pw:
                         st.success("تم التغيير!")
                 else:
                     st.error("غير متطابقتين!")
+
+if role == "admin":
+    with top_logo_btn:
+        with st.popover("🖼️ الشعار", use_container_width=True):
+            up_logo = st.file_uploader("اختر صورة الشعار (PNG / JPG):", type=["png", "jpg", "jpeg"], key="logo_up")
+            if up_logo is not None:
+                if st.button("💾 اعتماد الشعار", use_container_width=True):
+                    with open(LOGO_PATH, "wb") as f:
+                        f.write(up_logo.getbuffer())
+                    st.success("تم تحديث الشعار!")
+                    st.rerun()
+            if os.path.exists(LOGO_PATH):
+                if st.button("🗑️ حذف الشعار", use_container_width=True):
+                    os.remove(LOGO_PATH)
+                    st.rerun()
+
 with top_out:
     if st.button("🚪 خروج", use_container_width=True):
         st.session_state.user = None
         st.rerun()
+
+with top_logo:
+    if os.path.exists(LOGO_PATH):
+        st.image(LOGO_PATH, width=75)
+    else:
+        st.markdown(
+            "<div style='border:1px dashed #ccc; border-radius:6px; text-align:center; font-size:11px; color:#888; padding:4px;'>مكان الشعار</div>",
+            unsafe_allow_html=True
+        )
 
 st.markdown("<h4 style='text-align: center; margin-top: 0px; margin-bottom: 15px;'>📚 نظام إدارة مستودع الكتب</h4>", unsafe_allow_html=True)
 
