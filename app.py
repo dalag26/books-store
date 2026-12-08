@@ -23,6 +23,15 @@ div[data-testid="stHorizontalBlock"] button:hover {
     border-color: #8c929d !important;
     color: #000000 !important;
 }
+/* تصغير أزرار الشريط العلوي فقط لتطابق حجم اسم المستخدم */
+div[data-testid="stHorizontalBlock"]:has(.top-bar-user) button {
+    font-size: 13px !important;
+    font-weight: normal !important;
+    padding: 2px 10px !important;
+    min-height: 28px !important;
+    height: 28px !important;
+    line-height: 1.2 !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
