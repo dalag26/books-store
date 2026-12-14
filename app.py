@@ -534,16 +534,16 @@ if role in ("user", "admin"):
                                     "status": "pending",
                                     "requested_by": user["username"]
                                 })
-                                with st.spinner("جاري إرسال الطلب..."):
-                                                res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json=payloads, headers=HEADERS)
-                                                if res_p.ok:
-                                                    st.session_state.order_cart = []
-                                                    log_audit(user["username"], "طلب أمر صرف", f"إنشاء أمر صرف {oid} للجهة: {rec.strip()}")
-                                                    clear_cache()
-                                                    st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن!")
-                                                    st.rerun()
-                                                else:
-                                                    st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
+                            with st.spinner("جاري إرسال الطلب..."):
+                                res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json=payloads, headers=HEADERS)
+                                if res_p.ok:
+                                    st.session_state.order_cart = []
+                                    log_audit(user["username"], "طلب أمر صرف", f"إنشاء أمر صرف {oid} للجهة: {rec.strip()}")
+                                    clear_cache()
+                                    st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن!")
+                                    st.rerun()
+                                else:
+                                    st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
 
 if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد كميات":
     st.subheader("📥 توريد وإضافة كراتين لكتاب موجود")
