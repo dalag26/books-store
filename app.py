@@ -632,6 +632,7 @@ if role == "admin" and st.session_state.active_tab == "✅ اعتماد / ترا
     
     if not pending_df.empty:
         # توحيد رقم الأمر للطلبات القديمة أو الجديدة
+        pending_df["order_id"] = pending_df["order_id"].replace("", pd.NA)
         pending_df["grp_id"] = pending_df["order_id"].fillna("REQ-" + pending_df["id"].astype(str))
         
         for oid, group in pending_df.groupby("grp_id", sort=False):
