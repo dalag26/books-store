@@ -622,7 +622,6 @@ if role in ("user", "admin"):
                                 st.rerun()
                             else:
                                 st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
-
 if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد كميات":
     st.subheader("📥 توريد وإضافة كراتين لكتاب موجود")
     if not df_books.empty:
