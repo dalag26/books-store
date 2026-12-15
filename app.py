@@ -449,6 +449,9 @@ buf_t = io.BytesIO()
             f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
         )
     else:
+        st.info("لا توجد عمليات صرف مسجلة.")
+
+if role in ("user", "admin"):
 
 if role in ("user", "admin"):
     if "طلب أمر صرف" in st.session_state.active_tab:
