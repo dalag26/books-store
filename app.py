@@ -311,7 +311,7 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             9: "09 - سبتمبر", 10: "10 - أكتوبر", 11: "11 - نوفمبر", 12: "12 - ديسمبر"
         }
         col_y, col_m = st.columns(2)
-        with col_y:
+        with col_y: 
             years_list = ["الكل"] + sorted([int(y) for y in disp_trans["السنة"].unique() if y > 0], reverse=True)
             sel_year = st.selectbox("اختر السنة", years_list, key="rep_year")
         with col_m:
