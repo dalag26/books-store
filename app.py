@@ -298,34 +298,30 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
                         """
                         components.html(a4_html, height=340, scrolling=True)
 
-if st.session_state.active_tab == "📋 سجل المنصرفات":
-    st.subheader(f"📊 تقارير وسجل المنصرفات ({sel_lang})")
+if "سجل المنصرفات" in st.session_state.active_tab:
+    st.subheader(f"📋 تقارير وسجل المنصرفات ({sel_lang})")
     if not v_trans.empty:
         disp_trans = v_trans.copy()
-        disp_trans["التاريخ_dt"] = pd.to_datetime(disp_trans["created_at"], errors="coerce")
-        disp_trans["السنة"] = disp_trans["التاريخ_dt"].dt.year.fillna(0).astype(int)
-        disp_trans["الشهر"] = disp_trans["التاريخ_dt"].dt.month.fillna(0).astype(int)
-
+        disp_trans["dt_التاريخ"] = pd.to_datetime(disp_trans["created_at"], errors="coerce")
+        disp_trans["السنة"] = disp_trans["dt_التاريخ"].dt.year.fillna(0).astype(int)
+        disp_trans["الشهر"] = disp_trans["dt_التاريخ"].dt.month.fillna(0).astype(int)
         months_ar = {
             1: "01 - يناير", 2: "02 - فبراير", 3: "03 - مارس", 4: "04 - أبريل",
             5: "05 - مايو", 6: "06 - يونيو", 7: "07 - يوليو", 8: "08 - أغسطس",
             9: "09 - سبتمبر", 10: "10 - أكتوبر", 11: "11 - نوفمبر", 12: "12 - ديسمبر"
         }
-
         col_y, col_m = st.columns(2)
         with col_y:
             years_list = ["الكل"] + sorted([int(y) for y in disp_trans["السنة"].unique() if y > 0], reverse=True)
-            sel_year = st.selectbox("📅 اختر السنة:", years_list, key="rep_year")
+            sel_year = st.selectbox("اختر السنة", years_list, key="rep_year")
         with col_m:
-            sel_month_label = st.selectbox("🗓️ اختر الشهر:", ["الكل"] + list(months_ar.values()), key="rep_month")
-
+            sel_month_label = st.selectbox("اختر الشهر", ["الكل"] + list(months_ar.values()), key="rep_month")
         rep_df = disp_trans.copy()
         if sel_year != "الكل":
             rep_df = rep_df[rep_df["السنة"] == sel_year]
         if sel_month_label != "الكل":
             m_num = int(sel_month_label.split(" - ")[0])
             rep_df = rep_df[rep_df["الشهر"] == m_num]
-
         app_rep = rep_df[rep_df["status"] == "approved"].copy()
         tot_c_rep = int(app_rep['cartons_out'].sum()) if not app_rep.empty else 0
         tot_q_rep = int(app_rep['qty_out'].sum()) if not app_rep.empty else 0
@@ -456,7 +452,7 @@ if st.session_state.active_tab == "📋 سجل المنصرفات":
         st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
-    if st.session_state.active_tab == "طلب أمر صرف":
+    if "طلب أمر صرف" in st.session_state.active_tab:
         st.subheader("📋 إنشاء أمر صرف موحد (يدعم أكثر من كتاب)")
         if "order_cart" not in st.session_state:
             st.session_state.order_cart = []
