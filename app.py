@@ -431,26 +431,26 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             monthly_sum["الشهر"] = monthly_sum["الشهر"].map(months_ar)
             monthly_sum["إجمالي_القيمة_ريال"] = monthly_sum["إجمالي_القيمة_ريال"].round(2)
             st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
+        
+    st.markdown("#### 📄 سجل العمليات التفصيلي:")
+    status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
+    rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
+    clean_rep = rep_df.drop(columns=["status", "dt_التاريخ", "الشهر", "السنة"], errors="ignore")
+    st.dataframe(clean_rep, use_container_width=True, hide_index=True)
 
-        st.markdown("#### 📄 سجل العمليات التفصيلي:")
-        status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
-        rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
-        clean_rep = rep_df.drop(columns=["status", "التاريخ_dt", "السنة", "الشهر"], errors="ignore")
-        st.dataframe(clean_rep, use_container_width=True, hide_index=True)
-    
-        buf_t = io.BytesIO()
-        with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
-            clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
-            if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
-                monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
-        st.download_button(
-            f"📥 تحميل التقرير إكسل ({sel_lang} - {sel_year} - {sel_month_label})",
-            buf_t.getvalue(),
-            f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
-        )
-    else:
-        st.info("لا توجد عمليات صرف مسجلة.")
-
+    buf_t = io.BytesIO()
+    with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
+        clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
+        if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
+            monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
+    st.download_button(
+        f"📥 تحميل التقرير إكسل ({sel_lang} - {sel_year} - {sel_month_label})",
+        buf_t.getvalue(),
+        f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
+    )
+  else:
+      st.info("لا توجد عمليات صرف مسجلة.")
+      
 if role in ("user", "admin"):
     if "طلب أمر صرف" in st.session_state.active_tab:
         st.subheader("📋 إنشاء أمر صرف موحد (يدعم أكثر من كتاب)")
