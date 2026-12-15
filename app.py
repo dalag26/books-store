@@ -456,19 +456,24 @@ else:
         st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
-       if st.session_state.active_tab == "📤 طلب أمر صرف":
-        st.subheader("📤 إنشاء أمر صرف موحد (يدعم أكثر من كتاب)")
+if role in ("user", "admin"):
+    if st.session_state.active_tab == "طلب أمر صرف":
+        st.subheader("📋 إنشاء أمر صرف موحد (يدعم أكثر من كتاب)")
         if "order_cart" not in st.session_state:
             st.session_state.order_cart = []
-
         if not df_books.empty:
             col_b, col_q, col_btn = st.columns([4, 2, 2])
             with col_b:
-                s_disp = st.selectbox("اختر الكتاب:", df_books["label"].tolist(), key="d_sel")
+                s_disp = st.selectbox("اختر الكتاب", df_books["label"].tolist(), key="d_sel")
                 b_row = df_books[df_books["label"] == s_disp].iloc[0]
             with col_q:
                 max_c = max(1, int(b_row["عدد الكراتين"]))
-                c_out = st.number_input(f"الكراتين (المتوفر {b_row['عدد الكراتين']}):", min_value=1, max_value=max_c, step=1)
+                c_out = st.number_input(
+                    f"الكراتين (المتوفر: {b_row['عدد الكراتين']})",
+                    min_value=1,
+                    max_value=max_c,
+                    step=1
+                )
             with col_btn:
                 st.write("")
                 st.write("")
@@ -476,20 +481,21 @@ if role in ("user", "admin"):
                     if int(b_row["عدد الكراتين"]) < int(c_out):
                         st.error("الكمية أكبر من المتوفر!")
                     else:
-                        # تحديث الكمية إذا كان الكتاب مضافاً مسبقاً في السلة
+                        b_code = int(b_row["الكود"])
                         exists = False
                         for item in st.session_state.order_cart:
-                            if item["book_code"] == int(b_row["الكود"]):
+                            if item["book_code"] == b_code:
                                 item["cartons_out"] = int(c_out)
                                 item["qty_out"] = int(c_out) * int(b_row["الكمية داخل الكرتون"])
                                 item["total_value"] = round(item["qty_out"] * float(b_row["سعر الكتاب"]), 2)
+                                st.session_state[f"cart_qty_{b_code}"] = int(c_out)
                                 exists = True
                                 break
                         if not exists:
                             q_o = int(c_out) * int(b_row["الكمية داخل الكرتون"])
                             v_o = round(q_o * float(b_row["سعر الكتاب"]), 2)
                             st.session_state.order_cart.append({
-                                "book_code": int(b_row["الكود"]),
+                                "book_code": b_code,
                                 "book_name": b_row["اسم الكتاب"],
                                 "language": b_row["اللغة"],
                                 "cartons_out": int(c_out),
@@ -498,23 +504,90 @@ if role in ("user", "admin"):
                             })
                         st.rerun()
 
-            # عرض الكتب المضافة في الأمر الحالي
+            # عرض الكتب المضافة مع إمكانية تعديل الكمية (+/-) أو الحذف لكل كتاب
             if st.session_state.order_cart:
-                st.markdown("#### 📋 الكتب المضافة في هذا الأمر:")
-                cart_df = pd.DataFrame(st.session_state.order_cart)
-                cart_disp = cart_df.rename(columns={
-                    "book_code": "الكود", "book_name": "اسم الكتاب", "language": "اللغة",
-                    "cartons_out": "عدد الكراتين", "qty_out": "إجمالي النسخ", "total_value": "القيمة (ريال)"
-                })
-                st.dataframe(cart_disp, use_container_width=True, hide_index=True)
+                st.markdown("#### الكتب المضافة في هذا الأمر:")
+                
+                # ترويسة الجدول التفاعلي
+                h1, h2, h3, h4, h5, h6, h7 = st.columns([0.8, 2.6, 1.0, 1.8, 1.1, 1.2, 0.7])
+                h1.markdown("**الكود**")
+                h2.markdown("**اسم الكتاب**")
+                h3.markdown("**اللغة**")
+                h4.markdown("**عدد الكراتين**")
+                h5.markdown("**إجمالي النسخ**")
+                h6.markdown("**القيمة (ريال)**")
+                h7.markdown("**حذف**")
+                st.markdown("<hr style='margin: 4px 0 8px 0;'>", unsafe_allow_html=True)
 
-                if st.button("🗑️ إفراغ القائمة"):
+                item_to_delete = None
+
+                for idx, item in enumerate(st.session_state.order_cart):
+                    code = item["book_code"]
+                    bk_info = df_books[df_books["الكود"] == code]
+                    if not bk_info.empty:
+                        avail_c = max(1, int(bk_info.iloc[0]["عدد الكراتين"]))
+                        pack_sz = int(bk_info.iloc[0]["الكمية داخل الكرتون"])
+                        unit_pr = float(bk_info.iloc[0]["سعر الكتاب"])
+                    else:
+                        avail_c = max(1, int(item["cartons_out"]))
+                        pack_sz = int(item["qty_out"] // item["cartons_out"]) if item["cartons_out"] > 0 else 1
+                        unit_pr = float(item["total_value"] / item["qty_out"]) if item["qty_out"] > 0 else 0.0
+
+                    c1, c2, c3, c4, c5, c6, c7 = st.columns([0.8, 2.6, 1.0, 1.8, 1.1, 1.2, 0.7])
+                    c1.write(f"{code}")
+                    c2.write(f"**{item['book_name']}**")
+                    c3.write(f"{item['language']}")
+
+                    with c4:
+                        qty_key = f"cart_qty_{code}"
+                        new_c = st.number_input(
+                            "الكراتين",
+                            min_value=1,
+                            max_value=avail_c,
+                            value=min(int(item["cartons_out"]), avail_c),
+                            step=1,
+                            key=qty_key,
+                            label_visibility="collapsed"
+                        )
+                        if int(new_c) != int(item["cartons_out"]):
+                            st.session_state.order_cart[idx]["cartons_out"] = int(new_c)
+                            st.session_state.order_cart[idx]["qty_out"] = int(new_c) * pack_sz
+                            st.session_state.order_cart[idx]["total_value"] = round(
+                                st.session_state.order_cart[idx]["qty_out"] * unit_pr, 2
+                            )
+                            st.rerun()
+
+                    c5.write(f"{item['qty_out']:,}")
+                    c6.write(f"{item['total_value']:,.2f}")
+
+                    with c7:
+                        if st.button("🗑️", key=f"del_cart_{code}", help="حذف هذا الكتاب من القائمة", use_container_width=True):
+                            item_to_delete = idx
+
+                if item_to_delete is not None:
+                    removed_code = st.session_state.order_cart[item_to_delete]["book_code"]
+                    st.session_state.order_cart.pop(item_to_delete)
+                    st.session_state.pop(f"cart_qty_{removed_code}", None)
+                    st.rerun()
+
+                # سطر الإجمالي الكلي للأمر
+                tot_c_cart = sum(x["cartons_out"] for x in st.session_state.order_cart)
+                tot_q_cart = sum(x["qty_out"] for x in st.session_state.order_cart)
+                tot_v_cart = sum(x["total_value"] for x in st.session_state.order_cart)
+                st.info(
+                    f"**إجمالي الأمر الحالي:** {len(st.session_state.order_cart)} أصناف | "
+                    f"**{tot_c_cart:,}** كرتون | **{tot_q_cart:,}** نسخة | **{tot_v_cart:,.2f}** ريال"
+                )
+
+                if st.button("🗑️ إفراغ القائمة بالكامل"):
+                    for x in st.session_state.order_cart:
+                        st.session_state.pop(f"cart_qty_{x['book_code']}", None)
                     st.session_state.order_cart = []
                     st.rerun()
 
                 with st.form("submit_multi_order"):
                     rec = st.text_input("الجهة المستلمة / اسم المستفيد:")
-                    if st.form_submit_button("📩 إرسال أمر الصرف الموحد للموافقة", type="primary"):
+                    if st.form_submit_button("إرسال أمر الصرف الموحد للموافقة", type="primary"):
                         if not rec.strip():
                             st.error("يرجى كتابة اسم الجهة المستلمة!")
                         else:
@@ -535,15 +608,21 @@ if role in ("user", "admin"):
                                     "requested_by": user["username"]
                                 })
                             with st.spinner("جاري إرسال الطلب..."):
-                                res_p = requests.post(f"{SUPABASE_URL}/rest/v1/transactions", json=payloads, headers=HEADERS)
-                                if res_p.ok:
-                                    st.session_state.order_cart = []
-                                    log_audit(user["username"], "طلب أمر صرف", f"إنشاء أمر صرف {oid} للجهة: {rec.strip()}")
-                                    clear_cache()
-                                    st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن!")
-                                    st.rerun()
-                                else:
-                                    st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
+                                res_p = requests.post(
+                                    f"{SUPABASE_URL}/rest/v1/transactions",
+                                    json=payloads,
+                                    headers=HEADERS
+                                )
+                            if res_p.ok:
+                                for x in st.session_state.order_cart:
+                                    st.session_state.pop(f"cart_qty_{x['book_code']}", None)
+                                st.session_state.order_cart = []
+                                log_audit(user["username"], "إنشاء أمر صرف", f"طلب أمر صرف {oid} للجهة {rec.strip()}")
+                                clear_cache()
+                                st.success(f"تم إرسال أمر الصرف الموحد ({oid}) بنجاح وهو بانتظار الطباعة والاعتماد من الأدمن")
+                                st.rerun()
+                            else:
+                                st.error(f"حدث خطأ أثناء الإرسال: {res_p.text}")
 
 if role in ("user", "admin") and st.session_state.active_tab == "📥 توريد كميات":
     st.subheader("📥 توريد وإضافة كراتين لكتاب موجود")
