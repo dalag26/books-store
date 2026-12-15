@@ -442,7 +442,7 @@ if "سجل المنصرفات" in st.session_state.active_tab:
     with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
         clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
         if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
-        monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
+            monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
         st.download_button(
             f"📥 تحميل التقرير إكسل ({sel_lang} - {sel_year} - {sel_month_label})",
             buf_t.getvalue(),
