@@ -432,17 +432,17 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             monthly_sum["إجمالي_القيمة_ريال"] = monthly_sum["إجمالي_القيمة_ريال"].round(2)
             st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
 
-    st.markdown("#### 📄 سجل العمليات التفصيلي:")
-    status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
-    rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
-    clean_rep = rep_df.drop(columns=["status", "التاريخ_dt", "السنة", "الشهر"], errors="ignore")
-    st.dataframe(clean_rep, use_container_width=True, hide_index=True)
-
-    buf_t = io.BytesIO()
-    with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
-        clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
-        if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
-            monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
+        st.markdown("#### 📄 سجل العمليات التفصيلي:")
+        status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
+        rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
+        clean_rep = rep_df.drop(columns=["status", "التاريخ_dt", "السنة", "الشهر"], errors="ignore")
+        st.dataframe(clean_rep, use_container_width=True, hide_index=True)
+    
+        buf_t = io.BytesIO()
+        with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
+            clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
+            if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
+                monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
         st.download_button(
             f"📥 تحميل التقرير إكسل ({sel_lang} - {sel_year} - {sel_month_label})",
             buf_t.getvalue(),
