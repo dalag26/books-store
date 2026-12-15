@@ -456,7 +456,6 @@ else:
         st.info("لا توجد عمليات صرف مسجلة.")
 
 if role in ("user", "admin"):
-if role in ("user", "admin"):
     if st.session_state.active_tab == "طلب أمر صرف":
         st.subheader("📋 إنشاء أمر صرف موحد (يدعم أكثر من كتاب)")
         if "order_cart" not in st.session_state:
