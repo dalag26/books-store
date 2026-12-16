@@ -623,7 +623,7 @@ if "سجل المنصرفات" in st.session_state.active_tab:
         m3.metric("إجمالي القيمة المنصرفة (ريال)", f"{tot_v_rep:,.2f}")
 
         # --- قسم معاينة وطباعة تقرير PDF الرسمي ---
-        with st.expander("🖨️ معاينة وطباعة تقرير PDF الرسمي (خط Arial حجم 14)"):
+        with st.expander("🖨️ معاينة وطباعة تقرير PDF الرسمي (خط Arial حجم 14)", expanded=False):
             m_title = sel_month_label.split(" - ")[1] if " - " in sel_month_label else "جميع الأشهر"
             y_title = str(sel_year) if sel_year != "الكل" else "جميع الأعوام"
             lang_note = f" (اللغة: {sel_lang})" if sel_lang != "الكل" else ""
@@ -913,12 +913,13 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             monthly_sum["الشهر"] = monthly_sum["الشهر"].map(months_ar)
             monthly_sum["إجمالي_القيمة_ريال"] = monthly_sum["إجمالي_القيمة_ريال"].round(2)
             st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
-        
-    st.markdown("#### 📄 سجل العمليات التفصيلي:")
+    
     status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
     rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
     clean_rep = rep_df.drop(columns=["status", "dt_التاريخ", "الشهر", "السنة"], errors="ignore")
-    st.dataframe(clean_rep, use_container_width=True, hide_index=True)
+
+    with st.expander("📄 سجل العمليات التفصيلي (اضغط للعرض)", expanded=False):
+        st.dataframe(clean_rep, use_container_width=True, hide_index=True)   
 
     buf_t = io.BytesIO()
     with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
