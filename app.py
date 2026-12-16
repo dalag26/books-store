@@ -622,15 +622,15 @@ if "سجل المنصرفات" in st.session_state.active_tab:
         m2.metric("إجمالي النسخ المنصرفة", f"{tot_q_rep:,}")
         m3.metric("إجمالي القيمة المنصرفة (ريال)", f"{tot_v_rep:,.2f}")
 
-        # --- قسم معاينة وطباعة تقرير PDF الرسمي ---
+# --- قسم معاينة وطباعة تقرير PDF الرسمي ---
         with st.expander("🖨️ معاينة وطباعة تقرير PDF الرسمي (خط Arial حجم 14)", expanded=False):
             m_title = sel_month_label.split(" - ")[1] if " - " in sel_month_label else "جميع الأشهر"
             y_title = str(sel_year) if sel_year != "الكل" else "جميع الأعوام"
             lang_note = f" (اللغة: {sel_lang})" if sel_lang != "الكل" else ""
             header_title = f"تقرير المنصرف من الكتب لشهر {m_title} وعام {y_title}{lang_note}"
 
-        pdf_rows = ""
-        if not app_rep.empty:
+            pdf_rows = ""
+            if not app_rep.empty:
                 for idx_p, (_, r_p) in enumerate(app_rep.iterrows(), 1):
                     d_p = str(r_p.get("created_at", ""))[:10]
                     pdf_rows += f"""
@@ -645,10 +645,10 @@ if "سجل المنصرفات" in st.session_state.active_tab:
                         <td style="padding: 8px;">{r_p.get('recipient', '')}</td>
                     </tr>
                     """
-    else:
+            else:
                 pdf_rows = "<tr><td colspan='8' style='padding: 15px;'>لا توجد عمليات منصرفة معتمدة في هذه الفترة</td></tr>"
 
-    report_html = f"""
+            report_html = f"""
             <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14px; color: #000; background: #fff; padding: 25px; border: 1px solid #ccc;">
                 <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 20px;">
                     <h2 style="font-family: Arial, sans-serif; font-size: 20px; margin: 0;">{header_title}</h2>
@@ -679,9 +679,6 @@ if "سجل المنصرفات" in st.session_state.active_tab:
                     </tbody>
                 </table>
 
-          
-           
-
                 <div style="display: flex; justify-content: space-between; margin-top: 50px; padding: 0 30px; font-family: Arial, sans-serif; font-size: 14px;">
                     <div style="text-align: center;">
                         <b>مسؤول المستودع</b><br><br>
@@ -710,6 +707,7 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             """
             calc_h = 420 + (len(app_rep) * 38)
             components.html(report_html, height=min(calc_h, 900), scrolling=True)
+
         with st.expander("📊 معاينة وطباعة تقرير المنصرف الإجمالي حسب اللغات (PDF)", expanded=False):
             books_all = df_books.copy() if not df_books.empty else pd.DataFrame(columns=["اللغة", "عدد الكراتين"])
             if not books_all.empty:
@@ -718,7 +716,7 @@ if "سجل المنصرفات" in st.session_state.active_tab:
                 books_all["_cur_cartons"] = pd.to_numeric(books_all["عدد الكراتين"], errors="coerce").fillna(0).round().astype(int)
                 cur_by_lang = books_all.groupby("_lang", as_index=False, sort=False)["_cur_cartons"].sum()
             else:
-                    cur_by_lang = pd.DataFrame(columns=["_lang", "_cur_cartons"])
+                cur_by_lang = pd.DataFrame(columns=["_lang", "_cur_cartons"])
 
             all_tr = df_trans.copy() if not df_trans.empty else pd.DataFrame()
             if not all_tr.empty:
@@ -898,38 +896,38 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             </style>
             """
             components.html(exp_summary_pdf_html, height=620, scrolling=True)
-    
-        if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
-                st.markdown(f"#### 📈 الملخص الشهري لعام {sel_year} (العمليات المعتمدة):")
-                monthly_sum = app_rep.groupby("الشهر", as_index=False).agg(
-                    عدد_العمليات=("id", "count"),
-                    إجمالي_الكراتين=("cartons_out", "sum"),
-                    إجمالي_النسخ=("qty_out", "sum"),
-                    إجمالي_القيمة_ريال=("total_value", "sum")
-                )
-                monthly_sum["الشهر"] = monthly_sum["الشهر"].map(months_ar)
-                monthly_sum["إجمالي_القيمة_ريال"] = monthly_sum["إجمالي_القيمة_ريال"].round(2)
-                st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
-    
-    status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
-    rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
-    clean_rep = rep_df.drop(columns=["status", "dt_التاريخ", "الشهر", "السنة"], errors="ignore")
 
-    with st.expander("📄 سجل العمليات التفصيلي (اضغط للعرض)", expanded=False):
-        st.dataframe(clean_rep, use_container_width=True, hide_index=True)   
-
-    buf_t = io.BytesIO()
-    with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
-        clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
         if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
-            monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
-    st.download_button(
-        f"📥 تحميل التقرير إكسل ({sel_lang} - {sel_year} - {sel_month_label})",
-        buf_t.getvalue(),
-        f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
-    )
-else:
-      st.info("لا توجد عمليات صرف مسجلة.")
+            st.markdown(f"#### 📈 الملخص الشهري لعام {sel_year} (العمليات المعتمدة):")
+            monthly_sum = app_rep.groupby("الشهر", as_index=False).agg(
+                عدد_العمليات=("id", "count"),
+                إجمالي_الكراتين=("cartons_out", "sum"),
+                إجمالي_النسخ=("qty_out", "sum"),
+                إجمالي_القيمة_ريال=("total_value", "sum")
+            )
+            monthly_sum["الشهر"] = monthly_sum["الشهر"].map(months_ar)
+            monthly_sum["إجمالي_القيمة_ريال"] = monthly_sum["إجمالي_القيمة_ريال"].round(2)
+            st.dataframe(monthly_sum, use_container_width=True, hide_index=True)
+
+        status_map = {"pending": "⏳ قيد الانتظار", "approved": "✅ معتمد", "reversed": "↩️ تم التراجع"}
+        rep_df["الحالة"] = rep_df["status"].map(status_map).fillna(rep_df["status"])
+        clean_rep = rep_df.drop(columns=["status", "dt_التاريخ", "الشهر", "السنة"], errors="ignore")
+
+        with st.expander("📄 سجل العمليات التفصيلي (اضغط للعرض)", expanded=False):
+            st.dataframe(clean_rep, use_container_width=True, hide_index=True)
+
+        buf_t = io.BytesIO()
+        with pd.ExcelWriter(buf_t, engine='openpyxl') as w:
+            clean_rep.to_excel(w, index=False, sheet_name="التقرير_التفصيلي")
+            if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
+                monthly_sum.to_excel(w, index=False, sheet_name="الملخص_الشهري")
+        st.download_button(
+            f"📥 تحميل التقرير إكسل ({sel_lang} - {sel_year} - {sel_month_label})",
+            buf_t.getvalue(),
+            f"تقرير_المنصرفات_{sel_lang}_{sel_year}_{sel_month_label}.xlsx"
+        )
+    else:
+        st.info("لا توجد عمليات صرف مسجلة.")
       
 if role in ("user", "admin"):
     if "طلب أمر صرف" in st.session_state.active_tab:
