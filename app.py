@@ -573,7 +573,7 @@ with st.expander("📊 معاينة وطباعة تقرير الجرد الإج�
     <style>
       .sum-table th, .sum-table td {{
         border: 1px solid #000;
-        padding: 6px 8px;
+        padding: 2px 8px;
         line-height: 1.3;
       }}
       .sig-table td {{ border: none !important; padding: 4px; }}
