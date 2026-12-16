@@ -711,197 +711,194 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             calc_h = 420 + (len(app_rep) * 38)
             components.html(report_html, height=min(calc_h, 900), scrolling=True)
         with st.expander("📊 معاينة وطباعة تقرير المنصرف الإجمالي حسب اللغات (PDF)", expanded=False):
-            # تجهيز بيانات المخزون الحالي لجميع اللغات
             books_all = df_books.copy() if not df_books.empty else pd.DataFrame(columns=["اللغة", "عدد الكراتين"])
             if not books_all.empty:
-            books_all["_lang"] = books_all["اللغة"].fillna("غير محدد").astype(str).str.strip()
-            books_all.loc[books_all["_lang"] == "", "_lang"] = "غير محدد"
-            books_all["_cur_cartons"] = pd.to_numeric(books_all["عدد الكراتين"], errors="coerce").fillna(0).round().astype(int)
-            cur_by_lang = books_all.groupby("_lang", as_index=False, sort=False)["_cur_cartons"].sum()
-          else:
-            cur_by_lang = pd.DataFrame(columns=["_lang", "_cur_cartons"])
-    
-          # تجهيز سجل المنصرفات المعتمدة لجميع اللغات
-          all_tr = df_trans.copy() if not df_trans.empty else pd.DataFrame()
-          if not all_tr.empty:
-            if "status" in all_tr.columns:
-              all_tr = all_tr[all_tr["status"] == "approved"].copy()
-            all_tr["_lang"] = all_tr["language"].fillna("غير محدد").astype(str).str.strip()
-            all_tr.loc[all_tr["_lang"] == "", "_lang"] = "غير محدد"
-            dt_s = pd.to_datetime(all_tr["created_at"], errors="coerce")
-            if getattr(dt_s.dt, "tz", None) is not None:
-              dt_s = dt_s.dt.tz_localize(None)
-            all_tr["_dt"] = dt_s
-            all_tr["_c_out"] = pd.to_numeric(all_tr["cartons_out"], errors="coerce").fillna(0).round().astype(int)
-            all_tr["_q_out"] = pd.to_numeric(all_tr["qty_out"], errors="coerce").fillna(0).round().astype(int)
-            all_tr["_v_out"] = pd.to_numeric(all_tr["total_value"], errors="coerce").fillna(0.0).astype(float)
-    
-          # تحديد نطاق الفترة (بداية السنة أو بداية الشهر) لحساب الرصيد الفعلي الافتتاحي
-          has_year = (sel_year != "الكل")
-          has_month = (sel_month_label != "الكل")
-          m_num_rep = int(sel_month_label.split(" - ")[0]) if has_month else None
-          m_name_rep = sel_month_label.split(" - ")[1] if has_month else ""
-    
-          if all_tr.empty:
-            period_tr = pd.DataFrame(columns=["_lang", "_c_out", "_q_out", "_v_out"])
-            after_tr = pd.DataFrame(columns=["_lang", "_c_out"])
-          else:
-            if has_year and has_month:
-              p_start = pd.Timestamp(year=int(sel_year), month=m_num_rep, day=1)
-              p_end = p_start + pd.DateOffset(months=1)
-              period_tr = all_tr[(all_tr["_dt"] >= p_start) & (all_tr["_dt"] < p_end)]
-              after_tr = all_tr[all_tr["_dt"] >= p_end]
-            elif has_year and not has_month:
-              p_start = pd.Timestamp(year=int(sel_year), month=1, day=1)
-              p_end = pd.Timestamp(year=int(sel_year) + 1, month=1, day=1)
-              period_tr = all_tr[(all_tr["_dt"] >= p_start) & (all_tr["_dt"] < p_end)]
-              after_tr = all_tr[all_tr["_dt"] >= p_end]
-            elif not has_year and has_month:
-              period_tr = all_tr[all_tr["_dt"].dt.month == m_num_rep]
-              after_tr = pd.DataFrame(columns=["_lang", "_c_out"])
+                books_all["_lang"] = books_all["اللغة"].fillna("غير محدد").astype(str).str.strip()
+                books_all.loc[books_all["_lang"] == "", "_lang"] = "غير محدد"
+                books_all["_cur_cartons"] = pd.to_numeric(books_all["عدد الكراتين"], errors="coerce").fillna(0).round().astype(int)
+                cur_by_lang = books_all.groupby("_lang", as_index=False, sort=False)["_cur_cartons"].sum()
             else:
-              period_tr = all_tr
-              after_tr = pd.DataFrame(columns=["_lang", "_c_out"])
-    
-          p_grp = period_tr.groupby("_lang", as_index=False).agg(
-            disp_cartons=("_c_out", "sum"),
-            disp_copies=("_q_out", "sum"),
-            disp_value=("_v_out", "sum")
-          ) if not period_tr.empty else pd.DataFrame(columns=["_lang", "disp_cartons", "disp_copies", "disp_value"])
-    
-          a_grp = after_tr.groupby("_lang", as_index=False).agg(
-            after_cartons=("_c_out", "sum")
-          ) if not after_tr.empty else pd.DataFrame(columns=["_lang", "after_cartons"])
-    
-          # دمج جميع اللغات وحساب الرصيد الفعلي عند بداية الفترة والمتبقي عند نهايتها
-          merged_rep = pd.merge(cur_by_lang, p_grp, on="_lang", how="outer")
-          merged_rep = pd.merge(merged_rep, a_grp, on="_lang", how="left")
-          merged_rep["_cur_cartons"] = merged_rep["_cur_cartons"].fillna(0).astype(int)
-          merged_rep["disp_cartons"] = merged_rep["disp_cartons"].fillna(0).astype(int)
-          merged_rep["disp_copies"] = merged_rep["disp_copies"].fillna(0).astype(int)
-          merged_rep["disp_value"] = merged_rep["disp_value"].fillna(0.0).astype(float)
-          merged_rep["after_cartons"] = merged_rep["after_cartons"].fillna(0).astype(int)
-    
-          merged_rep["rem_cartons"] = merged_rep["_cur_cartons"] + merged_rep["after_cartons"]
-          merged_rep["actual_cartons"] = merged_rep["rem_cartons"] + merged_rep["disp_cartons"]
-    
-          exp_rows_html = ""
-          for idx, (_, r) in enumerate(merged_rep.iterrows(), start=1):
-            act_c = int(r["actual_cartons"])
-            dsp_c = int(r["disp_cartons"])
-            rem_c = int(r["rem_cartons"])
-            dsp_q = int(r["disp_copies"])
-            dsp_v = float(r["disp_value"])
-            pct_c = (dsp_c / act_c * 100.0) if act_c > 0 else 0.0
-    
-            exp_rows_html += f"""
-            <tr>
-              <td>{idx}</td>
-              <td style="font-weight: bold;">{r['_lang']}</td>
-              <td>{act_c:,}</td>
-              <td>{dsp_c:,}</td>
-              <td>{rem_c:,}</td>
-              <td>{dsp_q:,}</td>
-              <td>{pct_c:.1f}%</td>
-              <td>{dsp_v:,.2f}</td>
-            </tr>
-            """
-    
-          tot_act_c = int(merged_rep["actual_cartons"].sum())
-          tot_dsp_c = int(merged_rep["disp_cartons"].sum())
-          tot_rem_c = int(merged_rep["rem_cartons"].sum())
-          tot_dsp_q = int(merged_rep["disp_copies"].sum())
-          tot_dsp_v = float(merged_rep["disp_value"].sum())
-          tot_pct_c = (tot_dsp_c / tot_act_c * 100.0) if tot_act_c > 0 else 0.0
-    
-          if has_year and has_month:
-            exp_rep_title = f"تقرير المنصرف الإجمالي من الكتب لشهر {m_name_rep} لعام {sel_year}"
-          elif has_year:
-            exp_rep_title = f"تقرير المنصرف الإجمالي من الكتب لعام {sel_year}"
-          elif has_month:
-            exp_rep_title = f"تقرير المنصرف الإجمالي من الكتب لشهر {m_name_rep} (جميع الأعوام)"
-          else:
-            exp_rep_title = "تقرير المنصرف الإجمالي من الكتب (جميع الأعوام والأشهر)"
-    
-          exp_summary_pdf_html = f"""
-          <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 6px;">
-            <div class="no-print" style="text-align: center; margin-bottom: 14px;">
-              <button onclick="window.print()" style="background: #198754; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
-                🖨️ طباعة / حفظ تقرير المنصرف الإجمالي (PDF)
-              </button>
-            </div>
-    
-            <div class="print-page">
-              <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 16pt; font-weight: bold; margin: 0 0 16px 0;">
-                {exp_rep_title}
-              </h3>
-    
-              <table class="exp-sum-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14pt;">
-                <thead>
-                  <tr style="background: #e9ecef; font-weight: bold;">
-                    <th style="width: 5%;">م</th>
-                    <th style="width: 16%;">اللغة</th>
-                    <th style="width: 13%;">عدد الكراتين الفعلي</th>
-                    <th style="width: 13%;">عدد الكراتين المنصرفة</th>
-                    <th style="width: 13%;">الكراتين المتبقية</th>
-                    <th style="width: 14%;">مجموع النسخ المنصرفة</th>
-                    <th style="width: 11%;">نسبة الصرف</th>
-                    <th style="width: 15%;">قيمة المنصرف</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {exp_rows_html}
-                  <tr style="background: #f2f2f2; font-weight: bold;">
-                    <td colspan="2">الإجمالي</td>
-                    <td>{tot_act_c:,}</td>
-                    <td>{tot_dsp_c:,}</td>
-                    <td>{tot_rem_c:,}</td>
-                    <td>{tot_dsp_q:,}</td>
-                    <td>{tot_pct_c:.1f}%</td>
-                    <td>{tot_dsp_v:,.2f}</td>
-                  </tr>
-                </tbody>
-              </table>
-    
-              <table class="sig-table" style="width: 100%; border-collapse: collapse; margin-top: 40px; font-family: Arial, sans-serif; font-size: 14pt; page-break-inside: avoid;">
+                cur_by_lang = pd.DataFrame(columns=["_lang", "_cur_cartons"])
+
+            all_tr = df_trans.copy() if not df_trans.empty else pd.DataFrame()
+            if not all_tr.empty:
+                if "status" in all_tr.columns:
+                    all_tr = all_tr[all_tr["status"] == "approved"].copy()
+                all_tr["_lang"] = all_tr["language"].fillna("غير محدد").astype(str).str.strip()
+                all_tr.loc[all_tr["_lang"] == "", "_lang"] = "غير محدد"
+                dt_s = pd.to_datetime(all_tr["created_at"], errors="coerce")
+                if getattr(dt_s.dt, "tz", None) is not None:
+                    dt_s = dt_s.dt.tz_localize(None)
+                all_tr["_dt"] = dt_s
+                all_tr["_c_out"] = pd.to_numeric(all_tr["cartons_out"], errors="coerce").fillna(0).round().astype(int)
+                all_tr["_q_out"] = pd.to_numeric(all_tr["qty_out"], errors="coerce").fillna(0).round().astype(int)
+                all_tr["_v_out"] = pd.to_numeric(all_tr["total_value"], errors="coerce").fillna(0.0).astype(float)
+
+            has_year = (sel_year != "الكل")
+            has_month = (sel_month_label != "الكل")
+            m_num_rep = int(sel_month_label.split(" - ")[0]) if has_month else None
+            m_name_rep = sel_month_label.split(" - ")[1] if has_month else ""
+
+            if all_tr.empty:
+                period_tr = pd.DataFrame(columns=["_lang", "_c_out", "_q_out", "_v_out"])
+                after_tr = pd.DataFrame(columns=["_lang", "_c_out"])
+            else:
+                if has_year and has_month:
+                    p_start = pd.Timestamp(year=int(sel_year), month=m_num_rep, day=1)
+                    p_end = p_start + pd.DateOffset(months=1)
+                    period_tr = all_tr[(all_tr["_dt"] >= p_start) & (all_tr["_dt"] < p_end)]
+                    after_tr = all_tr[all_tr["_dt"] >= p_end]
+                elif has_year and not has_month:
+                    p_start = pd.Timestamp(year=int(sel_year), month=1, day=1)
+                    p_end = pd.Timestamp(year=int(sel_year) + 1, month=1, day=1)
+                    period_tr = all_tr[(all_tr["_dt"] >= p_start) & (all_tr["_dt"] < p_end)]
+                    after_tr = all_tr[all_tr["_dt"] >= p_end]
+                elif not has_year and has_month:
+                    period_tr = all_tr[all_tr["_dt"].dt.month == m_num_rep]
+                    after_tr = pd.DataFrame(columns=["_lang", "_c_out"])
+                else:
+                    period_tr = all_tr
+                    after_tr = pd.DataFrame(columns=["_lang", "_c_out"])
+
+            p_grp = period_tr.groupby("_lang", as_index=False).agg(
+                disp_cartons=("_c_out", "sum"),
+                disp_copies=("_q_out", "sum"),
+                disp_value=("_v_out", "sum")
+            ) if not period_tr.empty else pd.DataFrame(columns=["_lang", "disp_cartons", "disp_copies", "disp_value"])
+
+            a_grp = after_tr.groupby("_lang", as_index=False).agg(
+                after_cartons=("_c_out", "sum")
+            ) if not after_tr.empty else pd.DataFrame(columns=["_lang", "after_cartons"])
+
+            merged_rep = pd.merge(cur_by_lang, p_grp, on="_lang", how="outer")
+            merged_rep = pd.merge(merged_rep, a_grp, on="_lang", how="left")
+            merged_rep["_cur_cartons"] = merged_rep["_cur_cartons"].fillna(0).astype(int)
+            merged_rep["disp_cartons"] = merged_rep["disp_cartons"].fillna(0).astype(int)
+            merged_rep["disp_copies"] = merged_rep["disp_copies"].fillna(0).astype(int)
+            merged_rep["disp_value"] = merged_rep["disp_value"].fillna(0.0).astype(float)
+            merged_rep["after_cartons"] = merged_rep["after_cartons"].fillna(0).astype(int)
+
+            merged_rep["rem_cartons"] = merged_rep["_cur_cartons"] + merged_rep["after_cartons"]
+            merged_rep["actual_cartons"] = merged_rep["rem_cartons"] + merged_rep["disp_cartons"]
+
+            exp_rows_html = ""
+            for idx, (_, r) in enumerate(merged_rep.iterrows(), start=1):
+                act_c = int(r["actual_cartons"])
+                dsp_c = int(r["disp_cartons"])
+                rem_c = int(r["rem_cartons"])
+                dsp_q = int(r["disp_copies"])
+                dsp_v = float(r["disp_value"])
+                pct_c = (dsp_c / act_c * 100.0) if act_c > 0 else 0.0
+
+                exp_rows_html += f"""
                 <tr>
-                  <td style="width: 60%;"></td>
-                  <td style="width: 40%; text-align: center;">
-                    <strong>مسؤول المستودع</strong><br><br>
-                    الاسم: أحمد علي دعلاج<br><br>
-                    التوقيع: .............................
-                  </td>
+                  <td>{idx}</td>
+                  <td style="font-weight: bold;">{r['_lang']}</td>
+                  <td>{act_c:,}</td>
+                  <td>{dsp_c:,}</td>
+                  <td>{rem_c:,}</td>
+                  <td>{dsp_q:,}</td>
+                  <td>{pct_c:.1f}%</td>
+                  <td>{dsp_v:,.2f}</td>
                 </tr>
-              </table>
+                """
+
+            tot_act_c = int(merged_rep["actual_cartons"].sum())
+            tot_dsp_c = int(merged_rep["disp_cartons"].sum())
+            tot_rem_c = int(merged_rep["rem_cartons"].sum())
+            tot_dsp_q = int(merged_rep["disp_copies"].sum())
+            tot_dsp_v = float(merged_rep["disp_value"].sum())
+            tot_pct_c = (tot_dsp_c / tot_act_c * 100.0) if tot_act_c > 0 else 0.0
+
+            if has_year and has_month:
+                exp_rep_title = f"تقرير المنصرف الإجمالي من الكتب لشهر {m_name_rep} لعام {sel_year}"
+            elif has_year:
+                exp_rep_title = f"تقرير المنصرف الإجمالي من الكتب لعام {sel_year}"
+            elif has_month:
+                exp_rep_title = f"تقرير المنصرف الإجمالي من الكتب لشهر {m_name_rep} (جميع الأعوام)"
+            else:
+                exp_rep_title = "تقرير المنصرف الإجمالي من الكتب (جميع الأعوام والأشهر)"
+
+            exp_summary_pdf_html = f"""
+            <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 6px;">
+              <div class="no-print" style="text-align: center; margin-bottom: 14px;">
+                <button onclick="window.print()" style="background: #198754; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
+                  🖨️ طباعة / حفظ تقرير المنصرف الإجمالي (PDF)
+                </button>
+              </div>
+
+              <div class="print-page">
+                <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 16pt; font-weight: bold; margin: 0 0 16px 0;">
+                  {exp_rep_title}
+                </h3>
+
+                <table class="exp-sum-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14pt;">
+                  <thead>
+                    <tr style="background: #e9ecef; font-weight: bold;">
+                      <th style="width: 5%;">م</th>
+                      <th style="width: 16%;">اللغة</th>
+                      <th style="width: 13%;">عدد الكراتين الفعلي</th>
+                      <th style="width: 13%;">عدد الكراتين المنصرفة</th>
+                      <th style="width: 13%;">الكراتين المتبقية</th>
+                      <th style="width: 14%;">مجموع النسخ المنصرفة</th>
+                      <th style="width: 11%;">نسبة الصرف</th>
+                      <th style="width: 15%;">قيمة المنصرف</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {exp_rows_html}
+                    <tr style="background: #f2f2f2; font-weight: bold;">
+                      <td colspan="2">الإجمالي</td>
+                      <td>{tot_act_c:,}</td>
+                      <td>{tot_dsp_c:,}</td>
+                      <td>{tot_rem_c:,}</td>
+                      <td>{tot_dsp_q:,}</td>
+                      <td>{tot_pct_c:.1f}%</td>
+                      <td>{tot_dsp_v:,.2f}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <table class="sig-table" style="width: 100%; border-collapse: collapse; margin-top: 40px; font-family: Arial, sans-serif; font-size: 14pt; page-break-inside: avoid;">
+                  <tr>
+                    <td style="width: 60%;"></td>
+                    <td style="width: 40%; text-align: center;">
+                      <strong>مسؤول المستودع</strong><br><br>
+                      الاسم: أحمد علي دعلاج<br><br>
+                      التوقيع: .............................
+                    </td>
+                  </tr>
+                </table>
+              </div>
             </div>
-          </div>
-          <style>
-            .exp-sum-table th {{
-              border: 1px solid #000;
-              padding: 3px 2px;
-              line-height: 1.15;
-              white-space: normal;
-              word-wrap: break-word;
-              overflow-wrap: break-word;
-              vertical-align: middle;
-            }}
-            .exp-sum-table td {{
-              border: 1px solid #000;
-              padding: 2px 3px;
-              line-height: 1.15;
-              word-wrap: break-word;
-            }}
-            .sig-table td {{ border: none !important; padding: 4px; }}
-            .print-page {{ padding-top: 40mm; }}
-            @page {{ size: A4 portrait; margin: 40mm 10mm 10mm 10mm; }}
-            @media print {{
-              .no-print {{ display: none !important; }}
-              body {{ margin: 0; padding: 0; }}
-              .print-page {{ padding-top: 0 !important; }}
-            }}
-          </style>
-          """
-          components.html(exp_summary_pdf_html, height=620, scrolling=True)
+            <style>
+              .exp-sum-table th {{
+                border: 1px solid #000;
+                padding: 3px 2px;
+                line-height: 1.15;
+                white-space: normal;
+                word-wrap: break-word;
+                overflow-wrap: break-word;
+                vertical-align: middle;
+              }}
+              .exp-sum-table td {{
+                border: 1px solid #000;
+                padding: 2px 3px;
+                line-height: 1.15;
+                word-wrap: break-word;
+              }}
+              .sig-table td {{ border: none !important; padding: 4px; }}
+              .print-page {{ padding-top: 40mm; }}
+              @page {{ size: A4 portrait; margin: 40mm 10mm 10mm 10mm; }}
+              @media print {{
+                .no-print {{ display: none !important; }}
+                body {{ margin: 0; padding: 0; }}
+                .print-page {{ padding-top: 0 !important; }}
+              }}
+            </style>
+            """
+            components.html(exp_summary_pdf_html, height=620, scrolling=True)
+    
         if sel_year != "الكل" and sel_month_label == "الكل" and not app_rep.empty:
                 st.markdown(f"#### 📈 الملخص الشهري لعام {sel_year} (العمليات المعتمدة):")
                 monthly_sum = app_rep.groupby("الشهر", as_index=False).agg(
