@@ -713,7 +713,7 @@ if "سجل المنصرفات" in st.session_state.active_tab:
         with st.expander("📊 معاينة وطباعة تقرير المنصرف الإجمالي حسب اللغات (PDF)", expanded=False):
             # تجهيز بيانات المخزون الحالي لجميع اللغات
             books_all = df_books.copy() if not df_books.empty else pd.DataFrame(columns=["اللغة", "عدد الكراتين"])
-          if not books_all.empty:
+            if not books_all.empty:
             books_all["_lang"] = books_all["اللغة"].fillna("غير محدد").astype(str).str.strip()
             books_all.loc[books_all["_lang"] == "", "_lang"] = "غير محدد"
             books_all["_cur_cartons"] = pd.to_numeric(books_all["عدد الكراتين"], errors="coerce").fillna(0).round().astype(int)
