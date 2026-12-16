@@ -483,7 +483,7 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
           """
           components.html(inv_pdf_html, height=700, scrolling=True)
         
-  with st.expander("📊 معاينة وطباعة تقرير الجرد الإجمالي حسب اللغات (PDF)", expanded=False):
+with st.expander("📊 معاينة وطباعة تقرير الجرد الإجمالي حسب اللغات (PDF)", expanded=False):
     col_lang_all = next((c for c in df_books.columns if "لغة" in str(c)), "اللغة")
     col_cap_all = next((c for c in df_books.columns if ("سعة" in str(c) or "تعبئة" in str(c) or "كرتون" in str(c)) and "عدد" not in str(c)), None)
     col_price_all = next((c for c in df_books.columns if "سعر" in str(c)), None)
@@ -515,78 +515,78 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
         <td style="font-weight: bold;">{r['_lang']}</td>
         <td>{int(r['cartons']):,}</td>
         <td>{int(r['copies']):,}</td>
-            <td>{float(r['value']):,.2f}</td>
+        <td>{float(r['value']):,.2f}</td>
+      </tr>
+      """
+
+    grand_cartons = int(lang_summary["cartons"].sum())
+    grand_copies = int(lang_summary["copies"].sum())
+    grand_value = float(lang_summary["value"].sum())
+    today_sum_str = pd.Timestamp.now().strftime("%Y/%m/%d")
+
+    summary_pdf_html = f"""
+    <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 10px;">
+      <div class="no-print" style="text-align: center; margin-bottom: 15px;">
+        <button onclick="window.print()" style="background: #198754; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
+          🖨️ طباعة / حفظ تقرير الجرد الإجمالي (PDF)
+        </button>
+      </div>
+
+      <div class="print-page">
+        <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 16pt; font-weight: bold; margin: 0 0 18px 0;">
+          تقرير الجرد الإجمالي للكتب بتاريخ {today_sum_str}
+        </h3>
+
+        <table class="sum-table" style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14pt;">
+          <thead>
+            <tr style="background: #e9ecef; font-weight: bold;">
+              <th style="width: 8%;">م</th>
+              <th style="width: 30%;">اللغة</th>
+              <th style="width: 18%;">عدد الكراتين</th>
+              <th style="width: 20%;">مجموع النسخ</th>
+              <th style="width: 24%;">القيمة الإجمالية</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sum_rows_html}
+            <tr style="background: #f2f2f2; font-weight: bold;">
+              <td colspan="2">الإجمالي الكلي</td>
+              <td>{grand_cartons:,}</td>
+              <td>{grand_copies:,}</td>
+              <td>{grand_value:,.2f}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <table class="sig-table" style="width: 100%; border-collapse: collapse; margin-top: 45px; font-family: Arial, sans-serif; font-size: 14pt; page-break-inside: avoid;">
+          <tr>
+            <td style="width: 60%;"></td>
+            <td style="width: 40%; text-align: center;">
+              <strong>مسؤول المستودع</strong><br><br>
+              الاسم: ..............................<br><br>
+              التوقيع: .............................
+            </td>
           </tr>
-          """
-    
-        grand_cartons = int(lang_summary["cartons"].sum())
-        grand_copies = int(lang_summary["copies"].sum())
-        grand_value = float(lang_summary["value"].sum())
-        today_sum_str = pd.Timestamp.now().strftime("%Y/%m/%d")
-    
-        summary_pdf_html = f"""
-        <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 10px;">
-          <div class="no-print" style="text-align: center; margin-bottom: 15px;">
-            <button onclick="window.print()" style="background: #198754; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
-              🖨️ طباعة / حفظ تقرير الجرد الإجمالي (PDF)
-            </button>
-          </div>
-    
-          <div class="print-page">
-            <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 16pt; font-weight: bold; margin: 0 0 18px 0;">
-              تقرير الجرد الإجمالي للكتب بتاريخ {today_sum_str}
-            </h3>
-    
-            <table class="sum-table" style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14pt;">
-              <thead>
-                <tr style="background: #e9ecef; font-weight: bold;">
-                  <th style="width: 8%;">م</th>
-                  <th style="width: 30%;">اللغة</th>
-                  <th style="width: 18%;">عدد الكراتين</th>
-                  <th style="width: 20%;">مجموع النسخ</th>
-                  <th style="width: 24%;">القيمة الإجمالية</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sum_rows_html}
-                <tr style="background: #f2f2f2; font-weight: bold;">
-                  <td colspan="2">الإجمالي الكلي</td>
-                  <td>{grand_cartons:,}</td>
-                  <td>{grand_copies:,}</td>
-                  <td>{grand_value:,.2f}</td>
-                </tr>
-              </tbody>
-            </table>
-    
-            <table class="sig-table" style="width: 100%; border-collapse: collapse; margin-top: 45px; font-family: Arial, sans-serif; font-size: 14pt; page-break-inside: avoid;">
-              <tr>
-                <td style="width: 60%;"></td>
-                <td style="width: 40%; text-align: center;">
-                  <strong>مسؤول المستودع</strong><br><br>
-                  الاسم: ..............................<br><br>
-                  التوقيع: .............................
-                </td>
-              </tr>
-            </table>
-          </div>
-        </div>
-        <style>
-          .sum-table th, .sum-table td {{
-            border: 1px solid #000;
-            padding: 6px 8px;
-            line-height: 1.3;
-          }}
-          .sig-table td {{ border: none !important; padding: 4px; }}
-          .print-page {{ padding-top: 40mm; }}
-          @page {{ size: A4 portrait; margin: 40mm 12mm 12mm 12mm; }}
-          @media print {{
-            .no-print {{ display: none !important; }}
-            body {{ margin: 0; padding: 0; }}
-            .print-page {{ padding-top: 0 !important; }}
-          }}
-        </style>
-        """
-        components.html(summary_pdf_html, height=580, scrolling=True)
+        </table>
+      </div>
+    </div>
+    <style>
+      .sum-table th, .sum-table td {{
+        border: 1px solid #000;
+        padding: 6px 8px;
+        line-height: 1.3;
+      }}
+      .sig-table td {{ border: none !important; padding: 4px; }}
+      .print-page {{ padding-top: 40mm; }}
+      @page {{ size: A4 portrait; margin: 40mm 12mm 12mm 12mm; }}
+      @media print {{
+        .no-print {{ display: none !important; }}
+        body {{ margin: 0; padding: 0; }}
+        .print-page {{ padding-top: 0 !important; }}
+      }}
+    </style>
+    """
+    components.html(summary_pdf_html, height=580, scrolling=True)
         
 if "سجل المنصرفات" in st.session_state.active_tab:
     st.subheader(f"📋 تقارير وسجل المنصرفات ({sel_lang})")
