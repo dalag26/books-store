@@ -304,38 +304,38 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
           col_cap = next((c for c in f_df.columns if ("سعة" in str(c) or "تعبئة" in str(c) or "كرتون" in str(c)) and "عدد" not in str(c)), None)
           col_price = next((c for c in f_df.columns if "سعر" in str(c)), None)
           col_cartons = next((c for c in f_df.columns if "عدد الكراتين" in str(c) or "كراتين" in str(c)), None)
-          col_total = next((c for c in f_df.columns if "قيمة" in str(c) or "إجمالي" in str(c)), None)
     
           book_rows = []
           tot_cartons = 0
+          tot_copies = 0
           tot_value = 0.0
     
           for idx, (_, r) in enumerate(f_df.iterrows(), start=1):
             b_name = str(r[col_name]) if col_name and pd.notna(r[col_name]) else ""
             b_code = str(r[col_code]) if col_code and pd.notna(r[col_code]) else ""
             cap_val = pd.to_numeric(r[col_cap], errors="coerce") if col_cap else 0
-            cap_val = 0 if pd.isna(cap_val) else int(cap_val)
+            cap_val = 0 if pd.isna(cap_val) else int(round(cap_val))
             price_val = pd.to_numeric(r[col_price], errors="coerce") if col_price else 0.0
             price_val = 0.0 if pd.isna(price_val) else float(price_val)
             cartons_val = pd.to_numeric(r[col_cartons], errors="coerce") if col_cartons else 0
-            cartons_val = 0 if pd.isna(cartons_val) else int(cartons_val)
+            cartons_val = 0 if pd.isna(cartons_val) else int(round(cartons_val))
     
-            if col_total and pd.notna(r[col_total]):
-              row_val = float(pd.to_numeric(r[col_total], errors="coerce") or 0.0)
-            else:
-              row_val = cap_val * price_val * cartons_val
+            copies_val = int(cap_val * cartons_val)
+            row_val = float(copies_val * price_val)
     
             tot_cartons += cartons_val
+            tot_copies += copies_val
             tot_value += row_val
     
             book_rows.append(f"""
             <tr>
               <td>{idx}</td>
-              <td style="text-align:right; padding-right:6px;">{b_name}</td>
+              <td style="text-align:right; padding-right:5px;">{b_name}</td>
               <td>{b_code}</td>
               <td>{cap_val:,}</td>
               <td>{price_val:,.2f}</td>
               <td>{cartons_val:,}</td>
+              <td>{copies_val:,}</td>
               <td>{row_val:,.2f}</td>
             </tr>
             """)
@@ -392,15 +392,16 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
             if not is_last:
               footer_row_html = """
               <tr style="background: #f8f9fa; font-weight: bold;">
-                <td colspan="7" style="border: 1px solid #000; padding: 3px 5px; text-align: center;">يتبع / تتمة</td>
+                <td colspan="8" style="border: 1px solid #000; padding: 3px 4px; text-align: center;">يتبع / تتمة</td>
               </tr>
               """
             else:
               footer_row_html = f"""
               <tr style="background: #f2f2f2; font-weight: bold;">
-                <td colspan="5" style="border: 1px solid #000; padding: 2px 5px;">الإجمالي</td>
-                <td style="border: 1px solid #000; padding: 2px 5px;">{tot_cartons:,}</td>
-                <td style="border: 1px solid #000; padding: 2px 5px;">{tot_value:,.2f}</td>
+                <td colspan="5" style="border: 1px solid #000; padding: 2px 4px;">الإجمالي</td>
+                <td style="border: 1px solid #000; padding: 2px 3px;">{tot_cartons:,}</td>
+                <td style="border: 1px solid #000; padding: 2px 3px;">{tot_copies:,}</td>
+                <td style="border: 1px solid #000; padding: 2px 3px;">{tot_value:,.2f}</td>
               </tr>
               """
     
@@ -410,16 +411,17 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
                 {page_title}
               </h3>
     
-              <table style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 13pt;">
+              <table class="inv-table" style="width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 13pt;">
                 <thead>
                   <tr style="background: #e9ecef; font-weight: bold;">
-                    <th style="border: 1px solid #000; padding: 3px 5px;">تسلسل</th>
-                    <th style="border: 1px solid #000; padding: 3px 5px;">اسم الكتاب</th>
-                    <th style="border: 1px solid #000; padding: 3px 5px;">الكود</th>
-                    <th style="border: 1px solid #000; padding: 3px 5px;">سعة الكرتون</th>
-                    <th style="border: 1px solid #000; padding: 3px 5px;">سعر الكتاب</th>
-                    <th style="border: 1px solid #000; padding: 3px 5px;">عدد الكراتين</th>
-                    <th style="border: 1px solid #000; padding: 3px 5px;">القيمة الإجمالية</th>
+                    <th style="width: 6%;">تسلسل</th>
+                    <th style="width: 33%;">اسم الكتاب</th>
+                    <th style="width: 10%;">الكود</th>
+                    <th style="width: 9%;">سعة الكرتون</th>
+                    <th style="width: 9%;">سعر الكتاب</th>
+                    <th style="width: 9%;">عدد الكراتين</th>
+                    <th style="width: 11%;">مجموع النسخ</th>
+                    <th style="width: 13%;">القيمة الإجمالية</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -442,7 +444,21 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
             {pages_html}
           </div>
           <style>
-            td, th {{ border: 1px solid #000; padding: 2px 5px; line-height: 1.15; }}
+            .inv-table th {{
+              border: 1px solid #000;
+              padding: 3px 2px;
+              line-height: 1.15;
+              white-space: normal;
+              word-wrap: break-word;
+              overflow-wrap: break-word;
+              vertical-align: middle;
+            }}
+            .inv-table td {{
+              border: 1px solid #000;
+              padding: 2px 3px;
+              line-height: 1.15;
+              word-wrap: break-word;
+            }}
             .sig-table td {{ border: none !important; padding: 4px; vertical-align: top; line-height: 1.25; }}
             .print-page {{ padding-top: 40mm; border-bottom: 2px dashed #bbb; margin-bottom: 20px; padding-bottom: 12px; }}
             .print-page:last-child {{ border-bottom: none; margin-bottom: 0; }}
