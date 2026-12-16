@@ -376,7 +376,7 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
           </table>
           """
     
-          ROWS_PER_PAGE = 18
+          ROWS_PER_PAGE = 20
           chunks = [book_rows[i:i + ROWS_PER_PAGE] for i in range(0, len(book_rows), ROWS_PER_PAGE)]
           if not chunks:
             chunks = [[]]
