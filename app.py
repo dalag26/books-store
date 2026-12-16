@@ -306,7 +306,7 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
           col_cartons = next((c for c in f_df.columns if "عدد الكراتين" in str(c) or "كراتين" in str(c)), None)
           col_total = next((c for c in f_df.columns if "قيمة" in str(c) or "إجمالي" in str(c)), None)
     
-          rows_html = ""
+          book_rows = []
           tot_cartons = 0
           tot_value = 0.0
     
@@ -328,97 +328,144 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
             tot_cartons += cartons_val
             tot_value += row_val
     
-            rows_html += f"""
+            book_rows.append(f"""
             <tr>
               <td>{idx}</td>
-              <td style="text-align:right; padding-right:8px;">{b_name}</td>
+              <td style="text-align:right; padding-right:6px;">{b_name}</td>
               <td>{b_code}</td>
               <td>{cap_val:,}</td>
               <td>{price_val:,.2f}</td>
               <td>{cartons_val:,}</td>
               <td>{row_val:,.2f}</td>
             </tr>
-            """
+            """)
     
           today_str = pd.Timestamp.now().strftime("%Y/%m/%d")
           lang_label = "لجميع اللغات" if str(sel_lang).strip() in ("الكل", "جميع اللغات", "") else f"للغة ({sel_lang})"
-          rep_title = f"جرد الكتب بتاريخ {today_str} {lang_label}"
+          base_title = f"جرد الكتب بتاريخ {today_str} {lang_label}"
+    
+          signatures_html = """
+          <table class="sig-table" style="width: 100%; border-collapse: collapse; text-align: center; margin-top: 22px; font-family: Arial, sans-serif; font-size: 13pt; page-break-inside: avoid;">
+            <tr>
+              <td style="width: 20%;">
+                <strong>عضو اللجنة</strong><br><br>
+                الاسم: ................<br><br>
+                التوقيع: ...............
+              </td>
+              <td style="width: 20%;">
+                <strong>عضو اللجنة</strong><br><br>
+                الاسم: ................<br><br>
+                التوقيع: ...............
+              </td>
+              <td style="width: 20%;">
+                <strong>عضو اللجنة</strong><br><br>
+                الاسم: ................<br><br>
+                التوقيع: ...............
+              </td>
+              <td style="width: 20%;">
+                <strong>عضو اللجنة</strong><br><br>
+                الاسم: ................<br><br>
+                التوقيع: ...............
+              </td>
+              <td style="width: 20%;">
+                <strong>رئيس اللجنة</strong><br><br>
+                الاسم: ................<br><br>
+                التوقيع: ...............
+              </td>
+            </tr>
+          </table>
+          """
+    
+          ROWS_PER_PAGE = 18
+          chunks = [book_rows[i:i + ROWS_PER_PAGE] for i in range(0, len(book_rows), ROWS_PER_PAGE)]
+          if not chunks:
+            chunks = [[]]
+    
+          total_pages = len(chunks)
+          pages_html = ""
+    
+          for p_idx, chunk in enumerate(chunks):
+            is_first = (p_idx == 0)
+            is_last = (p_idx == total_pages - 1)
+            page_title = base_title if is_first else f"يتبع: {base_title}"
+    
+            if not is_last:
+              footer_row_html = """
+              <tr style="background: #f8f9fa; font-weight: bold;">
+                <td colspan="7" style="border: 1px solid #000; padding: 3px 5px; text-align: center;">يتبع / تتمة</td>
+              </tr>
+              """
+            else:
+              footer_row_html = f"""
+              <tr style="background: #f2f2f2; font-weight: bold;">
+                <td colspan="5" style="border: 1px solid #000; padding: 2px 5px;">الإجمالي</td>
+                <td style="border: 1px solid #000; padding: 2px 5px;">{tot_cartons:,}</td>
+                <td style="border: 1px solid #000; padding: 2px 5px;">{tot_value:,.2f}</td>
+              </tr>
+              """
+    
+            pages_html += f"""
+            <div class="print-page">
+              <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold; margin: 0 0 10px 0;">
+                {page_title}
+              </h3>
+    
+              <table style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 13pt;">
+                <thead>
+                  <tr style="background: #e9ecef; font-weight: bold;">
+                    <th style="border: 1px solid #000; padding: 3px 5px;">تسلسل</th>
+                    <th style="border: 1px solid #000; padding: 3px 5px;">اسم الكتاب</th>
+                    <th style="border: 1px solid #000; padding: 3px 5px;">الكود</th>
+                    <th style="border: 1px solid #000; padding: 3px 5px;">سعة الكرتون</th>
+                    <th style="border: 1px solid #000; padding: 3px 5px;">سعر الكتاب</th>
+                    <th style="border: 1px solid #000; padding: 3px 5px;">عدد الكراتين</th>
+                    <th style="border: 1px solid #000; padding: 3px 5px;">القيمة الإجمالية</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {''.join(chunk)}
+                  {footer_row_html}
+                </tbody>
+              </table>
+    
+              {signatures_html}
+            </div>
+            """
     
           inv_pdf_html = f"""
-          <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 15px;">
-            <div class="no-print" style="text-align: center; margin-bottom: 15px;">
-              <button onclick="window.print()" style="background: #1f77b4; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
+          <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 13pt; background: #fff; color: #000; padding: 10px;">
+            <div class="no-print" style="text-align: center; margin-bottom: 12px;">
+              <button onclick="window.print()" style="background: #1f77b4; color: #fff; border: none; padding: 9px 22px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 13pt; font-weight: bold;">
                 🖨️ طباعة / حفظ تقرير الجرد (PDF)
               </button>
             </div>
-    
-            <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 16pt; font-weight: bold; margin-bottom: 15px;">
-              {rep_title}
-            </h3>
-    
-            <table style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14pt;">
-              <thead>
-                <tr style="background: #e9ecef; font-weight: bold;">
-                  <th style="border: 1px solid #000; padding: 6px;">تسلسل</th>
-                  <th style="border: 1px solid #000; padding: 6px;">اسم الكتاب</th>
-                  <th style="border: 1px solid #000; padding: 6px;">الكود</th>
-                  <th style="border: 1px solid #000; padding: 6px;">سعة الكرتون</th>
-                  <th style="border: 1px solid #000; padding: 6px;">سعر الكتاب</th>
-                  <th style="border: 1px solid #000; padding: 6px;">عدد الكراتين</th>
-                  <th style="border: 1px solid #000; padding: 6px;">القيمة الإجمالية</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows_html}
-                <tr style="background: #f2f2f2; font-weight: bold;">
-                  <td colspan="5" style="border: 1px solid #000; padding: 6px;">الإجمالي</td>
-                  <td style="border: 1px solid #000; padding: 6px;">{tot_cartons:,}</td>
-                  <td style="border: 1px solid #000; padding: 6px;">{tot_value:,.2f}</td>
-                </tr>
-              </tbody>
-            </table>
-    
-            <table style="width: 100%; border-collapse: collapse; text-align: center; margin-top: 35px; font-family: Arial, sans-serif; font-size: 14pt; page-break-inside: avoid;">
-              <tr>
-                <td style="width: 20%; padding: 8px; vertical-align: top;">
-                  <strong>عضو اللجنة</strong><br><br>
-                  الاسم: ..................<br><br>
-                  التوقيع: .................
-                </td>
-                <td style="width: 20%; padding: 8px; vertical-align: top;">
-                  <strong>عضو اللجنة</strong><br><br>
-                  الاسم: ..................<br><br>
-                  التوقيع: .................
-                </td>
-                <td style="width: 20%; padding: 8px; vertical-align: top;">
-                  <strong>عضو اللجنة</strong><br><br>
-                  الاسم: ..................<br><br>
-                  التوقيع: .................
-                </td>
-                <td style="width: 20%; padding: 8px; vertical-align: top;">
-                  <strong>عضو اللجنة</strong><br><br>
-                  الاسم: ..................<br><br>
-                  التوقيع: .................
-                </td>
-                <td style="width: 20%; padding: 8px; vertical-align: top;">
-                  <strong>رئيس اللجنة</strong><br><br>
-                  الاسم: ..................<br><br>
-                  التوقيع: .................
-                </td>
-              </tr>
-            </table>
+            {pages_html}
           </div>
           <style>
-            td, th {{ border: 1px solid #000; padding: 6px; }}
-            table:last-of-type td {{ border: none !important; }}
-            @page {{ size: A4; margin: 12mm; }}
+            td, th {{ border: 1px solid #000; padding: 2px 5px; line-height: 1.15; }}
+            .sig-table td {{ border: none !important; padding: 4px; vertical-align: top; line-height: 1.25; }}
+            .print-page {{ padding-top: 40mm; border-bottom: 2px dashed #bbb; margin-bottom: 20px; padding-bottom: 12px; }}
+            .print-page:last-child {{ border-bottom: none; margin-bottom: 0; }}
+            @page {{ size: A4 portrait; margin: 40mm 10mm 10mm 10mm; }}
             @media print {{
               .no-print {{ display: none !important; }}
-              body {{ margin: 0; }}
+              body {{ margin: 0; padding: 0; }}
+              .print-page {{
+                padding-top: 0 !important;
+                border-bottom: none !important;
+                margin-bottom: 0 !important;
+                padding-bottom: 0 !important;
+                page-break-after: always;
+                break-after: page;
+              }}
+              .print-page:last-child {{
+                page-break-after: auto;
+                break-after: auto;
+              }}
             }}
           </style>
           """
-          components.html(inv_pdf_html, height=620, scrolling=True)
+          components.html(inv_pdf_html, height=700, scrolling=True)
         
 if "سجل المنصرفات" in st.session_state.active_tab:
     st.subheader(f"📋 تقارير وسجل المنصرفات ({sel_lang})")
