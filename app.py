@@ -298,6 +298,128 @@ if st.session_state.active_tab == "📦 الجرد والباركود":
                         """
                         components.html(a4_html, height=340, scrolling=True)
 
+    with st.expander("📄 معاينة وطباعة تقرير الجرد الرسمي (PDF)", expanded=True):
+          col_name = next((c for c in f_df.columns if "اسم" in str(c)), None)
+          col_code = next((c for c in f_df.columns if "كود" in str(c) or "رمز" in str(c)), None)
+          col_cap = next((c for c in f_df.columns if ("سعة" in str(c) or "تعبئة" in str(c) or "كرتون" in str(c)) and "عدد" not in str(c)), None)
+          col_price = next((c for c in f_df.columns if "سعر" in str(c)), None)
+          col_cartons = next((c for c in f_df.columns if "عدد الكراتين" in str(c) or "كراتين" in str(c)), None)
+          col_total = next((c for c in f_df.columns if "قيمة" in str(c) or "إجمالي" in str(c)), None)
+    
+          rows_html = ""
+          tot_cartons = 0
+          tot_value = 0.0
+    
+          for idx, (_, r) in enumerate(f_df.iterrows(), start=1):
+            b_name = str(r[col_name]) if col_name and pd.notna(r[col_name]) else ""
+            b_code = str(r[col_code]) if col_code and pd.notna(r[col_code]) else ""
+            cap_val = pd.to_numeric(r[col_cap], errors="coerce") if col_cap else 0
+            cap_val = 0 if pd.isna(cap_val) else int(cap_val)
+            price_val = pd.to_numeric(r[col_price], errors="coerce") if col_price else 0.0
+            price_val = 0.0 if pd.isna(price_val) else float(price_val)
+            cartons_val = pd.to_numeric(r[col_cartons], errors="coerce") if col_cartons else 0
+            cartons_val = 0 if pd.isna(cartons_val) else int(cartons_val)
+    
+            if col_total and pd.notna(r[col_total]):
+              row_val = float(pd.to_numeric(r[col_total], errors="coerce") or 0.0)
+            else:
+              row_val = cap_val * price_val * cartons_val
+    
+            tot_cartons += cartons_val
+            tot_value += row_val
+    
+            rows_html += f"""
+            <tr>
+              <td>{idx}</td>
+              <td style="text-align:right; padding-right:8px;">{b_name}</td>
+              <td>{b_code}</td>
+              <td>{cap_val:,}</td>
+              <td>{price_val:,.2f}</td>
+              <td>{cartons_val:,}</td>
+              <td>{row_val:,.2f}</td>
+            </tr>
+            """
+    
+          today_str = pd.Timestamp.now().strftime("%Y/%m/%d")
+          lang_label = "لجميع اللغات" if str(sel_lang).strip() in ("الكل", "جميع اللغات", "") else f"للغة ({sel_lang})"
+          rep_title = f"جرد الكتب بتاريخ {today_str} {lang_label}"
+    
+          inv_pdf_html = f"""
+          <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 15px;">
+            <div class="no-print" style="text-align: center; margin-bottom: 15px;">
+              <button onclick="window.print()" style="background: #1f77b4; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
+                🖨️ طباعة / حفظ تقرير الجرد (PDF)
+              </button>
+            </div>
+    
+            <h3 style="text-align: center; font-family: Arial, sans-serif; font-size: 16pt; font-weight: bold; margin-bottom: 15px;">
+              {rep_title}
+            </h3>
+    
+            <table style="width: 100%; border-collapse: collapse; text-align: center; font-family: Arial, sans-serif; font-size: 14pt;">
+              <thead>
+                <tr style="background: #e9ecef; font-weight: bold;">
+                  <th style="border: 1px solid #000; padding: 6px;">تسلسل</th>
+                  <th style="border: 1px solid #000; padding: 6px;">اسم الكتاب</th>
+                  <th style="border: 1px solid #000; padding: 6px;">الكود</th>
+                  <th style="border: 1px solid #000; padding: 6px;">سعة الكرتون</th>
+                  <th style="border: 1px solid #000; padding: 6px;">سعر الكتاب</th>
+                  <th style="border: 1px solid #000; padding: 6px;">عدد الكراتين</th>
+                  <th style="border: 1px solid #000; padding: 6px;">القيمة الإجمالية</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows_html}
+                <tr style="background: #f2f2f2; font-weight: bold;">
+                  <td colspan="5" style="border: 1px solid #000; padding: 6px;">الإجمالي</td>
+                  <td style="border: 1px solid #000; padding: 6px;">{tot_cartons:,}</td>
+                  <td style="border: 1px solid #000; padding: 6px;">{tot_value:,.2f}</td>
+                </tr>
+              </tbody>
+            </table>
+    
+            <table style="width: 100%; border-collapse: collapse; text-align: center; margin-top: 35px; font-family: Arial, sans-serif; font-size: 14pt; page-break-inside: avoid;">
+              <tr>
+                <td style="width: 20%; padding: 8px; vertical-align: top;">
+                  <strong>عضو اللجنة</strong><br><br>
+                  الاسم: ..................<br><br>
+                  التوقيع: .................
+                </td>
+                <td style="width: 20%; padding: 8px; vertical-align: top;">
+                  <strong>عضو اللجنة</strong><br><br>
+                  الاسم: ..................<br><br>
+                  التوقيع: .................
+                </td>
+                <td style="width: 20%; padding: 8px; vertical-align: top;">
+                  <strong>عضو اللجنة</strong><br><br>
+                  الاسم: ..................<br><br>
+                  التوقيع: .................
+                </td>
+                <td style="width: 20%; padding: 8px; vertical-align: top;">
+                  <strong>عضو اللجنة</strong><br><br>
+                  الاسم: ..................<br><br>
+                  التوقيع: .................
+                </td>
+                <td style="width: 20%; padding: 8px; vertical-align: top;">
+                  <strong>رئيس اللجنة</strong><br><br>
+                  الاسم: ..................<br><br>
+                  التوقيع: .................
+                </td>
+              </tr>
+            </table>
+          </div>
+          <style>
+            td, th {{ border: 1px solid #000; padding: 6px; }}
+            table:last-of-type td {{ border: none !important; }}
+            @page {{ size: A4; margin: 12mm; }}
+            @media print {{
+              .no-print {{ display: none !important; }}
+              body {{ margin: 0; }}
+            }}
+          </style>
+          """
+          components.html(inv_pdf_html, height=620, scrolling=True)
+        
 if "سجل المنصرفات" in st.session_state.active_tab:
     st.subheader(f"📋 تقارير وسجل المنصرفات ({sel_lang})")
     if not v_trans.empty:
