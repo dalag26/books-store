@@ -525,7 +525,7 @@ with st.expander("📊 معاينة وطباعة تقرير الجرد الإج�
     today_sum_str = pd.Timestamp.now().strftime("%Y/%m/%d")
 
     summary_pdf_html = f"""
-    <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 14pt; background: #fff; color: #000; padding: 10px;">
+    <div dir="rtl" style="font-family: Arial, sans-serif; font-size: 13pt; background: #fff; color: #000; padding: 4px;">
       <div class="no-print" style="text-align: center; margin-bottom: 15px;">
         <button onclick="window.print()" style="background: #198754; color: #fff; border: none; padding: 10px 24px; border-radius: 6px; cursor: pointer; font-family: Arial, sans-serif; font-size: 14pt; font-weight: bold;">
           🖨️ طباعة / حفظ تقرير الجرد الإجمالي (PDF)
