@@ -711,15 +711,15 @@ if "سجل المنصرفات" in st.session_state.active_tab:
             calc_h = 420 + (len(app_rep) * 38)
             components.html(report_html, height=min(calc_h, 900), scrolling=True)
         with st.expander("📊 معاينة وطباعة تقرير المنصرف الإجمالي حسب اللغات (PDF)", expanded=False):
-          # تجهيز بيانات المخزون الحالي لجميع اللغات
-          books_all = df_books.copy() if not df_books.empty else pd.DataFrame(columns=["اللغة", "عدد الكراتين"])
+            # تجهيز بيانات المخزون الحالي لجميع اللغات
+            books_all = df_books.copy() if not df_books.empty else pd.DataFrame(columns=["اللغة", "عدد الكراتين"])
           if not books_all.empty:
-        books_all["_lang"] = books_all["اللغة"].fillna("غير محدد").astype(str).str.strip()
-        books_all.loc[books_all["_lang"] == "", "_lang"] = "غير محدد"
-        books_all["_cur_cartons"] = pd.to_numeric(books_all["عدد الكراتين"], errors="coerce").fillna(0).round().astype(int)
-        cur_by_lang = books_all.groupby("_lang", as_index=False, sort=False)["_cur_cartons"].sum()
-      else:
-        cur_by_lang = pd.DataFrame(columns=["_lang", "_cur_cartons"])
+            books_all["_lang"] = books_all["اللغة"].fillna("غير محدد").astype(str).str.strip()
+            books_all.loc[books_all["_lang"] == "", "_lang"] = "غير محدد"
+            books_all["_cur_cartons"] = pd.to_numeric(books_all["عدد الكراتين"], errors="coerce").fillna(0).round().astype(int)
+            cur_by_lang = books_all.groupby("_lang", as_index=False, sort=False)["_cur_cartons"].sum()
+          else:
+            cur_by_lang = pd.DataFrame(columns=["_lang", "_cur_cartons"])
 
       # تجهيز سجل المنصرفات المعتمدة لجميع اللغات
       all_tr = df_trans.copy() if not df_trans.empty else pd.DataFrame()
