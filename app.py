@@ -708,8 +708,8 @@ if "سجل المنصرفات" in st.session_state.active_tab:
                 }}
             </style>
             """
-        calc_h = 420 + (len(app_rep) * 38)
-        components.html(report_html, height=min(calc_h, 900), scrolling=True)
+    calc_h = 420 + (len(app_rep) * 38)
+    components.html(report_html, height=min(calc_h, 900), scrolling=True)
     with st.expander("📊 معاينة وطباعة تقرير المنصرف الإجمالي حسب اللغات (PDF)", expanded=False):
       # تجهيز بيانات المخزون الحالي لجميع اللغات
       books_all = df_books.copy() if not df_books.empty else pd.DataFrame(columns=["اللغة", "عدد الكراتين"])
