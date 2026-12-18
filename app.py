@@ -211,10 +211,10 @@ if not df_books.empty:
                 hide_index=True
             )
 
-    # 2. قسم مستقل للكتب منخفضة الرصيد (من 1 إلى 3 كراتين)
-    low_stock = df_books[(df_books["عدد الكراتين"] > 0) & (df_books["عدد الكراتين"] <= 3)]
+    # 2. قسم مستقل للكتب منخفضة الرصيد (من 1 إلى 2 كراتين)
+    low_stock = df_books[(df_books["عدد الكراتين"] > 0) & (df_books["عدد الكراتين"] <= 2)]
     if not low_stock.empty:
-        with st.expander(f"📉 تنبيه انخفاض المخزون (1 إلى 3 كراتين): يوجد ({len(low_stock)}) كتاب — اضغط للعرض"):
+        with st.expander(f"📉 تنبيه انخفاض المخزون (1 إلى 2 كراتين): يوجد ({len(low_stock)}) كتاب — اضغط للعرض"):
             st.dataframe(
                 low_stock[["الكود", "اسم الكتاب", "اللغة", "عدد الكراتين", "إجمالي النسخ"]],
                 use_container_width=True,
